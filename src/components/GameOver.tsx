@@ -350,7 +350,7 @@ export function GameOver({
                     onClick={onCopyLink}
                     variant="outline"
                     className="gap-2 touch-target"
-                    aria-label="Copy share link"
+                    aria-label="Copy Link to share result"
                   >
                     <LinkIcon size={18} />
                     Copy Link
