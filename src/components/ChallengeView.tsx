@@ -21,7 +21,11 @@ export function ChallengeView({ challenge, onPlay }: ChallengeViewProps) {
 
   return (
     <>
-      <Toaster position="top-center" richColors />
+      <Toaster
+        position="top-center"
+        richColors
+        style={{ "--success-text": "#006b24" } as React.CSSProperties}
+      />
       <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="max-w-md w-full space-y-6 text-center">
           <SparkleIcon

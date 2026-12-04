@@ -334,7 +334,11 @@ function App() {
 
   return (
     <>
-      <Toaster position="top-center" richColors />
+      <Toaster
+        position="top-center"
+        richColors
+        style={{ "--success-text": "#006b24" } as React.CSSProperties}
+      />
       <div className="min-h-screen bg-background relative overflow-hidden">
         <div className="absolute inset-0 opacity-20 bg-cosmic-glow" />
         {/* Ambient confidence reactor — brightens as the AI homes in */}
