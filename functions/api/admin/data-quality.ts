@@ -52,7 +52,8 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     sourceCoverageRow,
     openHighDisputesRow,
     charsByCategoryRows,
-    filledByCategoryRows,
+    filledAllByCategoryRows,
+    filledInactiveByCategoryRows,
     agreementRow,
     openDisputesRow,
     history,
@@ -61,16 +62,29 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     db
       .prepare('SELECT COUNT(*) AS n FROM attribute_definitions WHERE is_active = 1')
       .first<{ n: number }>(),
-    db.prepare('SELECT COUNT(*) AS n FROM character_attributes').first<{ n: number }>(),
+    // Total attribute rows without scanning character_attributes:
+    // non-NULL rows come from the characters.attribute_count counter,
+    // NULL rows from the small partial index idx_char_attrs_null_value.
+    db
+      .prepare(
+        `SELECT (SELECT COALESCE(SUM(attribute_count), 0) FROM characters)
+              + (SELECT COUNT(*) FROM character_attributes WHERE value IS NULL) AS n`
+      )
+      .first<{ n: number }>(),
+    // The evidence filters here and below must stay word-for-word the same as
+    // the WHERE clause of idx_char_attrs_evidence, or SQLite won't use it.
     db
       .prepare("SELECT COUNT(*) AS n FROM character_attributes WHERE evidence IS NOT NULL AND TRIM(evidence) <> ''")
       .first<{ n: number }>(),
+    // Filled cells for active attributes = all filled cells (counter) minus
+    // filled cells of the few inactive attributes (index seek per key).
     db
       .prepare(
-        `SELECT COUNT(*) AS n
-           FROM character_attributes ca
-           JOIN attribute_definitions ad ON ad.key = ca.attribute_key
-          WHERE ad.is_active = 1 AND ca.value IS NOT NULL`
+        `SELECT (SELECT COALESCE(SUM(attribute_count), 0) FROM characters)
+              - (SELECT COUNT(*)
+                   FROM character_attributes
+                  WHERE value IS NOT NULL
+                    AND attribute_key IN (SELECT key FROM attribute_definitions WHERE is_active = 0)) AS n`
       )
       .first<CountRow>(),
     db
@@ -95,13 +109,18 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
       .prepare("SELECT COUNT(*) AS n FROM attribute_disputes WHERE status = 'open' AND confidence >= 0.8")
       .first<CountRow>(),
     db.prepare('SELECT category, COUNT(*) AS n FROM characters GROUP BY category').all<CategoryCountRow>(),
+    // Same counter-minus-inactive approach, per category. The two result
+    // sets are combined below into filledByCategory.
+    db
+      .prepare('SELECT category, COALESCE(SUM(attribute_count), 0) AS n FROM characters GROUP BY category')
+      .all<CategoryCountRow>(),
     db
       .prepare(
         `SELECT c.category AS category, COUNT(*) AS n
-           FROM characters c
-           LEFT JOIN character_attributes ca ON ca.character_id = c.id AND ca.value IS NOT NULL
-           LEFT JOIN attribute_definitions ad ON ad.key = ca.attribute_key
-          WHERE ad.is_active = 1
+           FROM character_attributes ca
+           JOIN characters c ON c.id = ca.character_id
+          WHERE ca.value IS NOT NULL
+            AND ca.attribute_key IN (SELECT key FROM attribute_definitions WHERE is_active = 0)
           GROUP BY c.category`
       )
       .all<CategoryCountRow>(),
@@ -147,8 +166,11 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
   }
 
   const filledByCategory = new Map<string, number>()
-  for (const row of filledByCategoryRows.results ?? []) {
+  for (const row of filledAllByCategoryRows.results ?? []) {
     filledByCategory.set(row.category, row.n)
+  }
+  for (const row of filledInactiveByCategoryRows.results ?? []) {
+    filledByCategory.set(row.category, Math.max(0, (filledByCategory.get(row.category) ?? 0) - row.n))
   }
 
   const categoryCompleteness: Record<string, number> = {}

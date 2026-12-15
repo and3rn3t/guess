@@ -216,6 +216,9 @@ export interface DataQualitySnapshotsRow {
   open_disputes: number
   golden_pass_rate: number | null
   vision_pass_rate: number | null
+  closure_total_pairs: number | null
+  closure_automation_pairs: number | null
+  closure_manual_pairs: number | null
 }
 
 export interface AttributeDriftRow {
@@ -298,4 +301,77 @@ export interface DailyResultsRow {
   won: number
   questions_asked: number
   completed_at: number
+}
+
+export interface CurationQueueRow {
+  id: number
+  character_id: string
+  attribute_key: string
+  issue_type: string
+  issue_reason: string
+  category: string
+  assigned_to: string | null
+  resolved_at: number | null
+  resolution_reason: string | null
+  resolution_value: string | null
+  locked_until: number | null
+  lock_reason: string | null
+  created_at: number
+  updated_at: number
+  popularity: number
+  priority_score: number
+}
+
+export interface KvCacheRow {
+  key: string
+  value: string
+  cached_at: number
+  expires_at: number | null
+}
+
+export interface EnrichJobRow {
+  id: number
+  batch_id: string
+  queued_at: number
+  remaining: number
+  chain_token: string | null
+  chain_token_consumed: number
+  expires_at: number
+}
+
+export interface SessionStateRow {
+  id: string
+  lean_json: string
+  pool_json: string
+  expires_at: number
+  created_at: number
+}
+
+export interface EngineConfigRow {
+  key: string
+  value: string
+  updated_at: number
+}
+
+export interface CspViolationsRow {
+  id: number
+  directive: string
+  blocked_uri: string
+  document_uri: string | null
+  user_agent: string | null
+  count: number
+  first_seen: number
+  last_seen: number
+}
+
+export interface ModerationRejectionsRow {
+  id: number
+  source: string
+  reason: string
+  payload: string
+  actor_id: string | null
+  reviewed: number
+  reviewed_by: string | null
+  reviewed_at: number | null
+  created_at: number
 }

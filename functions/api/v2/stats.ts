@@ -34,12 +34,17 @@ export const onRequestGet: PagesFunction<Env> = async (context) => {
     ),
   ])
 
+  // Counting character_attributes directly reads every row (~3.9M), which made
+  // this the single largest source of D1 rows read. Instead:
+  //   filled = SUM(characters.attribute_count), kept current by trg_attr_count_*
+  //   total  = filled + rows with a NULL value (idx_char_attrs_null_value, ~75k)
+  // Reads ~130k rows. The counter can drift by a handful of rows, which is
+  // fine for an overview figure.
   const totalAttrs = await d1First<{ total: number; filled: number }>(
     db,
-    `SELECT
-       COUNT(*) as total,
-       COUNT(CASE WHEN value IS NOT NULL THEN 1 END) as filled
-     FROM character_attributes`
+    `SELECT f.filled + n.nulls AS total, f.filled AS filled
+       FROM (SELECT COALESCE(SUM(attribute_count), 0) AS filled FROM characters) f,
+            (SELECT COUNT(*) AS nulls FROM character_attributes WHERE value IS NULL) n`
   )
 
   // Game statistics from game_stats table
