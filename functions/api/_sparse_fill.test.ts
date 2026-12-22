@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  collectStoredKeys,
   groupGapsByCategory,
   selectGaps,
   unionMissingKeys,
@@ -192,5 +193,34 @@ describe('unionMissingKeys', () => {
       { characterId: 'b', category: 'x', popularity: 1, missingKeys: ['b', 'a'] },
     ])
     expect(out).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('collectStoredKeys', () => {
+  const rows = ['a', 'b', 'c', 'd'].map((id) => ({
+    character_id: id,
+    attribute_keys: `isHuman,${id}Key`,
+  }))
+  const pager = (calls: string[]) => (afterId: string, pageSize: number) => {
+    calls.push(afterId)
+    return rows.filter((r) => r.character_id > afterId).slice(0, pageSize)
+  }
+
+  it('reads every page, resuming after the last id', () => {
+    const calls: string[] = []
+    const out = collectStoredKeys(pager(calls), 3)
+    expect([...out.keys()]).toEqual(['a', 'b', 'c', 'd'])
+    expect(out.get('d')).toEqual(new Set(['isHuman', 'dKey']))
+    expect(calls).toEqual(['', 'c'])
+  })
+
+  it('stops when the last page is exactly full', () => {
+    const calls: string[] = []
+    expect(collectStoredKeys(pager(calls), 2).size).toBe(4)
+    expect(calls).toEqual(['', 'b', 'd'])
+  })
+
+  it('returns an empty map for an empty table', () => {
+    expect(collectStoredKeys(() => [], 10).size).toBe(0)
   })
 })
