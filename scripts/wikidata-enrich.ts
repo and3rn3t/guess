@@ -118,7 +118,6 @@ const MALE_GENDER_IDS = new Set(['Q6581097', 'Q2449503'])    // male, transgende
 // ── SPARQL-derivable attribute keys ──────────────────────────────────────────
 const SPARQL_ATTRS = ['isHuman', 'isFemale', 'isMale', 'isDeceased', 'isAnimal'] as const
 type SparqlAttr = (typeof SPARQL_ATTRS)[number]
-const SPARQL_ATTR_COUNT = SPARQL_ATTRS.length
 
 // ── D1 helpers ───────────────────────────────────────────────────────────────
 function d1<T>(sql: string): T[] {
@@ -204,7 +203,21 @@ interface SparqlResponse {
 // ── Load Wikidata characters from D1 ─────────────────────────────────────────
 // Only characters where source='wikidata' have a Wikidata QID in source_id.
 // Filter to those missing ≥1 SPARQL-derivable attribute.
-const sparqlAttrList = SPARQL_ATTRS.map((k) => `'${k}'`).join(', ')
+// Write only attributes the database defines: attribute_key is a foreign key, so one
+// undefined key fails the whole file.
+const definedKeys = new Set(
+  d1<{ key: string }>(`SELECT key FROM attribute_definitions WHERE is_active = 1`).map((r) => r.key),
+)
+const activeAttrs = SPARQL_ATTRS.filter((k) => definedKeys.has(k))
+const skippedAttrs = SPARQL_ATTRS.filter((k) => !definedKeys.has(k))
+if (skippedAttrs.length > 0) {
+  console.warn(`[wikidata-enrich] not in attribute_definitions, skipping: ${skippedAttrs.join(', ')}`)
+}
+if (activeAttrs.length === 0) {
+  console.error('[wikidata-enrich] none of the SPARQL attributes are defined — exiting.')
+  process.exit(1)
+}
+const sparqlAttrList = activeAttrs.map((k) => `'${k}'`).join(', ')
 
 console.log(
   `[wikidata-enrich] querying up to ${LIMIT} Wikidata characters with incomplete SPARQL attrs ...`,
@@ -221,7 +234,7 @@ const candidates = d1<CharRow>(
        WHERE ca.character_id = c.id
          AND ca.attribute_key IN (${sparqlAttrList})
          AND ca.value IS NOT NULL
-     ) < ${SPARQL_ATTR_COUNT}
+     ) < ${activeAttrs.length}
    ORDER BY c.popularity DESC
    LIMIT ${LIMIT}`,
 )
@@ -379,22 +392,29 @@ async function flushAndApply(label: string): Promise<void> {
     '-- No BEGIN TRANSACTION/COMMIT — D1 remote API rejects raw transaction control statements',
   ]
 
+  // An unknown (NULL) only marks a cell that has no row yet; it must never replace a stored value.
+  const groups = [
+    { verb: 'INSERT OR REPLACE', rows: cells.filter((c) => c.value !== null) },
+    { verb: 'INSERT OR IGNORE', rows: cells.filter((c) => c.value === null) },
+  ]
   const CHUNK = 200
-  for (let i = 0; i < cells.length; i += CHUNK) {
-    const chunk = cells.slice(i, i + CHUNK)
-    sqlLines.push(
-      'INSERT OR REPLACE INTO character_attributes (character_id, attribute_key, value, confidence, evidence) VALUES',
-    )
-    sqlLines.push(
-      chunk
-        .map((c) => {
-          const ev = `wikidata:sparql:${c.characterId.replace('wikidata-', '')}:run=${RUN_ISO}`
-          return `  ('${sqlEscape(c.characterId)}', '${sqlEscape(c.attributeKey)}', ${
-            c.value === null ? 'NULL' : c.value
-          }, ${c.value === null ? '0.50' : SPARQL_CONFIDENCE}, '${sqlEscape(ev)}')`
-        })
-        .join(',\n') + ';',
-    )
+  for (const { verb, rows } of groups) {
+    for (let i = 0; i < rows.length; i += CHUNK) {
+      const chunk = rows.slice(i, i + CHUNK)
+      sqlLines.push(
+        `${verb} INTO character_attributes (character_id, attribute_key, value, confidence, evidence) VALUES`,
+      )
+      sqlLines.push(
+        chunk
+          .map((c) => {
+            const ev = `wikidata:sparql:${c.characterId.replace('wikidata-', '')}:run=${RUN_ISO}`
+            return `  ('${sqlEscape(c.characterId)}', '${sqlEscape(c.attributeKey)}', ${
+              c.value === null ? 'NULL' : c.value
+            }, ${c.value === null ? '0.50' : SPARQL_CONFIDENCE}, '${sqlEscape(ev)}')`
+          })
+          .join(',\n') + ';',
+      )
+    }
   }
 
   writeFileSync(outFile, sqlLines.join('\n'))
@@ -426,7 +446,7 @@ for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
       `[wikidata-enrich] ${batchLabel} (dry-run): would query ${qids.length} QIDs`,
     )
     for (const char of batch) {
-      for (const attr of SPARQL_ATTRS) {
+      for (const attr of activeAttrs) {
         allFilled.push({ characterId: char.id, attributeKey: attr, value: null })
       }
     }
@@ -440,7 +460,7 @@ for (let i = 0; i < candidates.length; i += BATCH_SIZE) {
       for (const char of batch) {
         const attrs = results.get(char.source_id)
         if (!attrs) continue
-        for (const attr of SPARQL_ATTRS) {
+        for (const attr of activeAttrs) {
           const v = attrs[attr]
           allFilled.push({
             characterId: char.id,
