@@ -39,10 +39,12 @@ import {
   type AttributeDef,
 } from './ingest/enrich.js'
 import {
+  collectStoredKeys,
   groupGapsByCategory,
   selectGaps,
   unionMissingKeys,
   type CharacterCandidate,
+  type StoredKeysRow,
 } from '../functions/api/_sparse_fill.js'
 import { withRetry } from './ingest/rate-limiter.js'
 
@@ -160,28 +162,25 @@ const charById = new Map(allChars.map((c) => [c.id, c]))
 
 // ── Load stored attribute keys per character ────────────────────────────────
 console.log('[sparse-fill] loading stored character_attributes (including null-stamps) ...')
-interface StoredKey {
-  character_id: string
-  attribute_key: string
-}
-const storedRows = d1<StoredKey>(
+// Characters per page: about 180 keys each, so a page stays well under D1's 50 MB response limit.
+const STORED_KEYS_PAGE_SIZE = 4000
+const storedByChar = collectStoredKeys(
   // Include null-value rows: they represent a previous "unknown" response and should
   // not consume gap budget again unless --refill-nulls is passed.
-  REFILL_NULLS
-    ? `SELECT character_id, attribute_key FROM character_attributes WHERE value IS NOT NULL`
-    : `SELECT character_id, attribute_key FROM character_attributes`
+  (afterId, pageSize) =>
+    d1<StoredKeysRow>(
+      `SELECT character_id, GROUP_CONCAT(attribute_key) AS attribute_keys
+       FROM character_attributes
+       WHERE character_id > '${afterId.replaceAll("'", "''")}'${REFILL_NULLS ? ' AND value IS NOT NULL' : ''}
+       GROUP BY character_id
+       ORDER BY character_id
+       LIMIT ${pageSize}`
+    ),
+  STORED_KEYS_PAGE_SIZE
 )
-const storedByChar = new Map<string, Set<string>>()
-for (const r of storedRows) {
-  let s = storedByChar.get(r.character_id)
-  if (!s) {
-    s = new Set()
-    storedByChar.set(r.character_id, s)
-  }
-  s.add(r.attribute_key)
-}
+const storedCellCount = [...storedByChar.values()].reduce((n, keys) => n + keys.size, 0)
 console.log(
-  `[sparse-fill]   ${storedRows.length} stored cells (including null-stamps) across ${storedByChar.size} characters`
+  `[sparse-fill]   ${storedCellCount} stored cells (including null-stamps) across ${storedByChar.size} characters`
 )
 
 // ── Load attribute schema from D1 (live — avoids stale local cache causing FK failures) ────

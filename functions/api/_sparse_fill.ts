@@ -159,3 +159,31 @@ export function unionMissingKeys(gaps: readonly CharacterGap[]): string[] {
   for (const g of gaps) for (const k of g.missingKeys) set.add(k)
   return [...set].sort()
 }
+
+/** One character's stored attribute keys, comma-joined by SQL GROUP_CONCAT. */
+export interface StoredKeysRow {
+  character_id: string
+  attribute_keys: string
+}
+
+/**
+ * Read every character's stored attribute keys one page at a time. The table
+ * has millions of rows, and D1 rejects any single response over 50 MB.
+ *
+ * `fetchPage` returns up to `pageSize` rows with an id greater than `afterId`,
+ * in id order. A short page ends the read.
+ */
+export function collectStoredKeys(
+  fetchPage: (afterId: string, pageSize: number) => StoredKeysRow[],
+  pageSize: number
+): Map<string, Set<string>> {
+  const storedByChar = new Map<string, Set<string>>()
+  let afterId = ''
+  for (;;) {
+    const rows = fetchPage(afterId, pageSize)
+    for (const r of rows) storedByChar.set(r.character_id, new Set(r.attribute_keys.split(',')))
+    const last = rows.at(-1)
+    if (!last || rows.length < pageSize) return storedByChar
+    afterId = last.character_id
+  }
+}
