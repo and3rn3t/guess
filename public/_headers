@@ -12,3 +12,10 @@
 # ── Vite hashed assets — immutable long-term cache ────────────
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# ── Preview hostname — keep out of search results (#345) ──────
+# guess-preview.andernet.dev serves the same deployment as andernator.com, so
+# this has to match on hostname. Don't also disallow it in robots.txt: a
+# crawler that can't fetch the page never sees the noindex.
+https://guess-preview.andernet.dev/*
+  X-Robots-Tag: noindex
