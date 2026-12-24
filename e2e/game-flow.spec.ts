@@ -207,6 +207,39 @@ test.describe("Guess confirmation flow", () => {
 
     await gamePage.waitForQuestion();
   });
+
+  test("answer buttons stay put once they appear", async ({ gamePage }) => {
+    // Page Y from layout (offsetTop), so entrance scale/fade transforms don't count.
+    const positions = await gamePage.page.evaluate(
+      () =>
+        new Promise<number[]>((resolve) => {
+          const seen: number[] = [];
+          let firstSeenAt: number | null = null;
+          const sample = () => {
+            const button = document.querySelector<HTMLElement>(
+              '[data-testid="guess-correct-btn"]',
+            );
+            if (button) {
+              firstSeenAt ??= performance.now();
+              let y = 0;
+              for (
+                let el: HTMLElement | null = button;
+                el;
+                el = el.offsetParent as HTMLElement | null
+              ) {
+                y += el.offsetTop;
+              }
+              if (seen.at(-1) !== y) seen.push(y);
+              if (performance.now() - firstSeenAt > 1000) return resolve(seen);
+            }
+            requestAnimationFrame(sample);
+          };
+          sample();
+        }),
+    );
+
+    expect(positions).toHaveLength(1);
+  });
 });
 
 // ---------------------------------------------------------------------------

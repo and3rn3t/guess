@@ -47,6 +47,8 @@ binding = "AI"
 
 # Custom domain: andernator.com (configured in Cloudflare Pages dashboard)
 # DNS: CNAME andernator.com → guess.pages.dev
+# Preview domain: guess-preview.andernet.dev, a proxied CNAME to the `preview`
+# branch alias (preview.guess-6pq.pages.dev), updated by CI and `pnpm deploy:preview`.
 
 # Cloudflare Pages static site deployment
 # Build: pnpm build (outputs to dist/)

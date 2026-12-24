@@ -287,48 +287,47 @@ export function GuessReveal({
                     </ul>
                   </motion.div>
                 )}
+                {/* Inside AnimatePresence so the buttons mount only once the previous
+                    stage has left: otherwise they jump as it collapses. */}
+                <motion.div
+                  className="space-y-3 pt-11"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: 0.3 }}
+                >
+                  <p className="text-lg text-muted-foreground mb-6">
+                    Was I correct?
+                    {guessNumber != null && guessNumber > 1 && (
+                      <span className="block text-sm text-muted-foreground/60 mt-1">
+                        Guess attempt #{guessNumber}
+                      </span>
+                    )}
+                  </p>
+                  <div className="flex gap-4 justify-center">
+                    <Button
+                      onClick={onCorrect}
+                      size="lg"
+                      data-testid="guess-correct-btn"
+                      className="flex-1 max-w-xs h-14 text-lg bg-emerald-700 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-500/30 hover:scale-105 transition-transform"
+                    >
+                      <CheckCircle size={24} weight="fill" className="mr-2" />
+                      Yes! Correct
+                    </Button>
+                    <Button
+                      onClick={onRejectGuess ?? onIncorrect}
+                      size="lg"
+                      variant="outline"
+                      data-testid="guess-wrong-btn"
+                      className="flex-1 max-w-xs h-14 text-lg hover:scale-105 transition-transform"
+                    >
+                      <XCircle size={24} weight="fill" className="mr-2" />
+                      No, Wrong
+                    </Button>
+                  </div>
+                </motion.div>
               </motion.div>
             )}
           </AnimatePresence>
-
-          {stage === "reveal" && (
-            <motion.div
-              className="space-y-3 pt-6"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: 0.3 }}
-            >
-              <p className="text-lg text-muted-foreground mb-6">
-                Was I correct?
-                {guessNumber != null && guessNumber > 1 && (
-                  <span className="block text-sm text-muted-foreground/60 mt-1">
-                    Guess attempt #{guessNumber}
-                  </span>
-                )}
-              </p>
-              <div className="flex gap-4 justify-center">
-                <Button
-                  onClick={onCorrect}
-                  size="lg"
-                  data-testid="guess-correct-btn"
-                  className="flex-1 max-w-xs h-14 text-lg bg-emerald-700 hover:bg-emerald-600 text-white shadow-lg shadow-emerald-500/30 hover:scale-105 transition-transform"
-                >
-                  <CheckCircle size={24} weight="fill" className="mr-2" />
-                  Yes! Correct
-                </Button>
-                <Button
-                  onClick={onRejectGuess ?? onIncorrect}
-                  size="lg"
-                  variant="outline"
-                  data-testid="guess-wrong-btn"
-                  className="flex-1 max-w-xs h-14 text-lg hover:scale-105 transition-transform"
-                >
-                  <XCircle size={24} weight="fill" className="mr-2" />
-                  No, Wrong
-                </Button>
-              </div>
-            </motion.div>
-          )}
         </div>
       </Card>
     </motion.div>
