@@ -7,7 +7,7 @@
 #
 # Usage:
 #   pnpm db:clone-to-preview
-#   zsh scripts/clone-prod-to-preview.sh
+#   bash scripts/clone-prod-to-preview.sh
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ echo "  Tables: ${CONTENT_TABLES[*]}"
 echo "═══════════════════════════════════════════════"
 
 # ── 1. Export data only (no schema) from production ──────────────────────────
-echo "\n[1/3] Exporting from production..."
+printf '\n[1/3] Exporting from production...\n'
 TABLE_FLAGS=()
 for t in "${CONTENT_TABLES[@]}"; do
   TABLE_FLAGS+=(--table "$t")
@@ -49,7 +49,7 @@ PATCHED_FILE="$(mktemp /tmp/prod-content-patched-XXXXXX.sql)"
 mv "$PATCHED_FILE" "$DUMP_FILE"
 
 # ── 2. Clear preview tables in chunks (avoid D1 CPU time limit) ───────────────
-echo "\n[2/3] Clearing preview content tables..."
+printf '\n[2/3] Clearing preview content tables...\n'
 
 # Reverse dependency order: child tables first.
 # Per-call PRAGMA does not persist across wrangler invocations, so we rely on
@@ -90,10 +90,10 @@ done
 echo "  → Preview tables cleared"
 
 # ── 3. Apply production dump to preview ───────────────────────────────────────
-echo "\n[3/3] Applying production data to preview..."
+printf '\n[3/3] Applying production data to preview...\n'
 npx wrangler d1 execute guess-db-preview \
   --env preview \
   --remote \
   --file "$DUMP_FILE"
 
-echo "\n✓ Done — preview now mirrors production content"
+printf '\n✓ Done — preview now mirrors production content\n'
