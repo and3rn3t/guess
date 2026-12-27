@@ -1,11 +1,20 @@
 name: Sync prod → preview DB
 
+# Copies only the game content that differs, most popular characters first, up to
+# a fixed number of attribute rows per run. Production is only read, in small
+# pages. See scripts/preview-sync/run.ts.
+
 on:
   # First day of every month at 02:00 UTC
   schedule:
     - cron: "0 2 1 * *"
   # Allow manual trigger from the Actions tab
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report what would change without writing to preview"
+        type: boolean
+        default: true
 
 concurrency:
   group: db-sync-preview
@@ -15,7 +24,7 @@ permissions: {}
 
 jobs:
   sync:
-    name: Clone production content to preview
+    name: Copy changed production content to preview
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -25,8 +34,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ./.github/actions/setup
 
-      - name: Clone production → preview
+      - name: Sync production → preview
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: zsh scripts/clone-prod-to-preview.sh
+          DRY_RUN: ${{ inputs.dry_run && 'true' || '' }}
+        run: pnpm db:clone-to-preview ${DRY_RUN:+--dry-run}
