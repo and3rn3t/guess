@@ -43,7 +43,11 @@ const TABLES = ['attribute_definitions', 'questions', 'characters', 'character_a
 const CHARACTER_PAGE = 5000
 /** Characters per attribute query: about 20k rows at 190 attributes each. */
 const ATTRIBUTE_BATCH = 100
-/** Bounds the D1 writes of one run; the rest is picked up by the next run. */
+/**
+ * Bounds the D1 writes of one run; the rest is picked up by the next run.
+ * Counts rows that differ, and is checked between batches, so a run can go over
+ * by up to one batch.
+ */
 const DEFAULT_MAX_ATTRIBUTE_ROWS = 250_000
 
 function arg(name: string): string | undefined {
@@ -107,7 +111,6 @@ function loadCharacterSummaries(database: Database): CharacterSummary[] {
       summaries.push({
         id: String(row['id']),
         popularity: Number(row['popularity'] ?? 0),
-        attributeCount: Number(row['attribute_count'] ?? 0),
         digest: createHash('sha256')
           .update(JSON.stringify(columns.map((column) => row[column])))
           .digest('base64'),
@@ -141,14 +144,14 @@ function main(): void {
   const questions = diffTable('questions', 'id')
   const characters = planCharacters(
     loadCharacterSummaries(PRODUCTION),
-    loadCharacterSummaries(PREVIEW),
-    MAX_ATTRIBUTE_ROWS
+    loadCharacterSummaries(PREVIEW)
   )
 
   const characterRows: Row[] = []
   const attributeUpserts: Row[] = []
   const attributeRemovals: Row[] = []
-  for (const ids of chunk(characters.copy, ATTRIBUTE_BATCH)) {
+  for (const ids of chunk(characters.changed, ATTRIBUTE_BATCH)) {
+    if (attributeUpserts.length + attributeRemovals.length >= MAX_ATTRIBUTE_ROWS) break
     const list = ids.map(sqlLiteral).join(', ')
     characterRows.push(...query(PRODUCTION, `SELECT * FROM characters WHERE id IN (${list})`))
     const sql = `SELECT * FROM character_attributes WHERE character_id IN (${list})`
@@ -160,12 +163,14 @@ function main(): void {
     attributeRemovals.push(...diff.removals)
   }
 
+  const deferred = characters.changed.length - characterRows.length
+
   console.log(`  attribute_definitions  ${definitions.upserts.length} to write`)
   console.log(
     `  questions              ${questions.upserts.length} to write, ${questions.removals.length} to remove`
   )
   console.log(
-    `  characters             ${characters.copy.length} to write, ${characters.remove.length} to remove`
+    `  characters             ${characterRows.length} to write, ${characters.remove.length} to remove`
   )
   console.log(
     `  character_attributes   ${attributeUpserts.length} to write, ${attributeRemovals.length} to remove`
@@ -173,8 +178,8 @@ function main(): void {
   if (definitions.removals.length > 0) {
     console.log(`  ${definitions.removals.length} preview-only attribute definitions left in place`)
   }
-  if (characters.deferred > 0) {
-    console.log(`  ${characters.deferred} changed characters left for the next run (row limit)`)
+  if (deferred > 0) {
+    console.log(`  ${deferred} changed characters left for the next run (row limit)`)
   }
 
   // Parents before children, so foreign keys hold at every step.
