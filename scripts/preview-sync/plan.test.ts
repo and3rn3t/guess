@@ -9,12 +9,11 @@ import {
   type CharacterSummary,
 } from './plan'
 
-const character = (
-  id: string,
-  popularity: number,
-  digest = 'same',
-  attributeCount = 10
-): CharacterSummary => ({ id, popularity, digest, attributeCount })
+const character = (id: string, popularity: number, digest = 'same'): CharacterSummary => ({
+  id,
+  popularity,
+  digest,
+})
 
 describe('sqlLiteral', () => {
   it('escapes quotes and keeps null and numbers unquoted', () => {
@@ -43,18 +42,12 @@ describe('diffRows', () => {
 })
 
 describe('planCharacters', () => {
-  it('skips unchanged characters and copies the most popular first', () => {
+  it('skips unchanged characters and puts the most popular first', () => {
     const plan = planCharacters(
       [character('a', 0.1, 'new'), character('b', 0.9, 'new'), character('c', 1)],
-      [character('a', 0.1), character('c', 1), character('d', 1)],
-      1000
+      [character('a', 0.1), character('c', 1), character('d', 1)]
     )
-    expect(plan).toEqual({ copy: ['b', 'a'], deferred: 0, remove: ['d'] })
-  })
-
-  it('stops at the attribute-row limit and reports what is left', () => {
-    const source = [character('a', 3), character('b', 2), character('c', 1)]
-    expect(planCharacters(source, [], 25)).toEqual({ copy: ['a', 'b'], deferred: 1, remove: [] })
+    expect(plan).toEqual({ changed: ['b', 'a'], remove: ['d'] })
   })
 })
 

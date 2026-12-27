@@ -48,45 +48,32 @@ export function diffRows(source: Row[], target: Row[], keyColumns: string[]): Ro
 export interface CharacterSummary {
   id: string
   popularity: number
-  attributeCount: number
   /** Digest of every column, including the denormalised attributes_json. */
   digest: string
 }
 
 export interface CharacterPlan {
-  /** Character ids to copy in this run, most popular first. */
-  copy: string[]
-  /** Changed characters left for the next run because of the row limit. */
-  deferred: number
+  /** Ids of new or changed characters, most popular first. */
+  changed: string[]
   /** Preview characters that no longer exist in production. */
   remove: string[]
 }
 
 /**
- * Choose changed characters, most popular first, until the attribute-row limit.
- * Games draw from the most popular characters, so those matter most in preview.
+ * Find changed characters. Games draw from the most popular ones, so those come
+ * first and are copied even when a run stops at its row limit.
  */
 export function planCharacters(
   source: CharacterSummary[],
-  target: CharacterSummary[],
-  maxAttributeRows: number
+  target: CharacterSummary[]
 ): CharacterPlan {
   const targetById = new Map(target.map((c) => [c.id, c.digest]))
   const sourceIds = new Set(source.map((c) => c.id))
   const changed = source
     .filter((c) => targetById.get(c.id) !== c.digest)
     .sort((a, b) => b.popularity - a.popularity || (a.id < b.id ? -1 : 1))
-
-  const copy: string[] = []
-  let rows = 0
-  for (const character of changed) {
-    rows += character.attributeCount
-    if (rows > maxAttributeRows) break
-    copy.push(character.id)
-  }
   return {
-    copy,
-    deferred: changed.length - copy.length,
+    changed: changed.map((c) => c.id),
     remove: target.filter((c) => !sourceIds.has(c.id)).map((c) => c.id),
   }
 }
