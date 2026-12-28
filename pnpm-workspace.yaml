@@ -23,6 +23,7 @@ onlyBuiltDependencies:
 # Security version pins. In pnpm v11 these live here — the `pnpm.overrides`
 # field in package.json is no longer read.
 overrides:
+  basic-ftp: '>=6.2.8'
   fast-xml-parser: '>=5.7.0'
   fast-uri: '>=3.1.2'
   ip-address: '>=10.1.1'
