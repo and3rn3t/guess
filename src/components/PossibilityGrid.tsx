@@ -97,11 +97,10 @@ export const PossibilityGrid = memo(function PossibilityGrid({ characters, answe
               <motion.button
                 key={char.id}
                 layout
-                initial={{ opacity: 1, scale: 1 }}
-                animate={{ opacity, scale }}
+                initial={{ scale: 1 }}
+                animate={{ scale }}
                 transition={{ duration: 0.4, ease: "easeOut" }}
                 className="relative w-6 h-6 sm:w-4 sm:h-4 rounded-full cursor-default focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                style={{ backgroundColor: color }}
                 onClick={() => handleTap(char.id)}
                 onMouseEnter={() => setHoveredId(char.id)}
                 onMouseLeave={() => setHoveredId(null)}
@@ -109,6 +108,15 @@ export const PossibilityGrid = memo(function PossibilityGrid({ characters, answe
                 onBlur={() => setHoveredId(null)}
                 aria-label={`${char.name}${!alive ? ' (eliminated)' : ''}`}
               >
+                {/* Only the dot is dimmed: on the button, the opacity would fade the name label too. */}
+                <motion.span
+                  aria-hidden
+                  initial={{ opacity: 1 }}
+                  animate={{ opacity }}
+                  transition={{ duration: 0.4, ease: "easeOut" }}
+                  className="absolute inset-0 rounded-full"
+                  style={{ backgroundColor: color }}
+                />
                 {activeId === char.id && (
                   <motion.span
                     initial={{ opacity: 0, y: 4 }}
