@@ -8,6 +8,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Character grid labels are readable** — in [PossibilityGrid.tsx](src/components/PossibilityGrid.tsx) the name label was dimmed along with its dot (contrast 3.58:1 on phones, 4.5:1 needed). Only the dot is dimmed now. The A11Y.1 Lobby and Question tests also wait for the fade-in to finish, so they no longer fail at random or miss this.
+
 ### Added
 
 - **RF.v2.5 (final) — sweep complete: `TriageRoute` migrated; `TRIAGE_STEP_SCHEMA` fixed** — closes [RF.v2.5](ROADMAP.md#rfv2-5). Updated [scripts/openapi/lib.ts](scripts/openapi/lib.ts) `TRIAGE_STEP_SCHEMA` to match runtime source-of-truth in [functions/api/admin/_triage.ts](functions/api/admin/_triage.ts) (`attr`/`top10`/`questionText`/`answer` instead of the stale `idx`/`questionId`/`topTen`), regenerated `docs/openapi.{json,yaml}` + `src/lib/api.generated.ts`, then migrated [src/components/admin/routes/TriageRoute.tsx](src/components/admin/routes/TriageRoute.tsx) — drops 5 hand interfaces (`TriageListRow`, `TopTenEntry`, `TriageStep`, `TriageDetail`, `ListResponse`), derives both halves of the `oneOf` response shape via `Extract<TriageResponse, {rows: unknown}>` / `Extract<TriageResponse, {steps: unknown}>`, and routes both fetch sites through `httpClient.getJson<…>`. With this commit, 19 admin consumers are on the generated-types + `httpClient` transport, with zero remaining bare `fetch()` call sites in `src/components/admin/**` and `src/components/admin/routes/**`.
