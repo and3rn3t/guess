@@ -77,7 +77,7 @@ test.describe('A11Y floor — critical game phases', () => {
   })
 
   test('Lobby phase has no serious or critical violations', async ({ gamePage }) => {
-    await expect(gamePage.getByText('Andernator')).toBeVisible()
+    await gamePage.waitForFadeIn(gamePage.getByText('Andernator'))
     const results = await new AxeBuilder({ page: gamePage.page }).withTags(TAGS).analyze()
     const summary = persist('lobby', results)
     expect(summary.blocking, `blocking a11y violations: ${JSON.stringify(summary.violations)}`).toBe(0)
@@ -85,7 +85,7 @@ test.describe('A11Y floor — critical game phases', () => {
 
   test('Question phase has no serious or critical violations', async ({ gamePage }) => {
     await gamePage.startGame()
-    await gamePage.waitForQuestion()
+    await gamePage.waitForQuestionSettled()
     const results = await new AxeBuilder({ page: gamePage.page }).withTags(TAGS).analyze()
     const summary = persist('question', results)
     expect(summary.blocking, `blocking a11y violations: ${JSON.stringify(summary.violations)}`).toBe(0)

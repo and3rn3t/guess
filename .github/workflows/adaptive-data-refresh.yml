@@ -26,6 +26,11 @@ permissions: {}
 
 env:
   WRANGLER_VERSION: "4.83.0"
+  # Characters per simulated game, drawn at random from the full export. Selection
+  # cost grows with pool size: the full 20k pool takes over a minute per game and
+  # cannot finish in 30 minutes. Matches POOL_CAP in scripts/simulate/regression.ts;
+  # live games use 500 (POOL_SIZE in functions/api/v2/_engine-types.ts).
+  SIM_POOL_SIZE: "2000"
 
 jobs:
   # ── 1. Export character + question data from production D1 ──
@@ -102,6 +107,7 @@ jobs:
             --sample "$SAMPLE" \
             --difficulty ${{ matrix.difficulty }} \
             --parallel \
+            --pool-size "$SIM_POOL_SIZE" \
             --output scripts/simulate/data/results-ci-${{ matrix.difficulty }}.jsonl 2>&1 | tee .ci-artifacts/adaptive/simulate/simulate-${{ matrix.difficulty }}.log
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -132,6 +138,12 @@ jobs:
       - name: Prepare compute diagnostics
         run: mkdir -p .ci-artifacts/adaptive/compute
 
+      # confusion-pairs.ts reads characters.json, which only the export job produces.
+      # Without it that step exits 1 and none of the uploads below run.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: sim-data
+          path: scripts/simulate/data
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: sim-results-easy
@@ -178,6 +190,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -o pipefail
+          # The simulated player only answers "maybe" when run with --noise. Without it
+          # every rate is 0, which would replace the engine's 15% default in live games.
+          if ! jq -e 'any(.[]; . > 0)' scripts/simulate/data/maybe-rates.json > /dev/null; then
+            echo "No maybe answers in the simulations; keeping the engine default." | tee .ci-artifacts/adaptive/compute/d1-maybe-rates.log
+            echo "Skipped \`kv:attribute-maybe-rates\`: the simulations contain no maybe answers." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           VAL=$(jq -c '.' scripts/simulate/data/maybe-rates.json)
           ESCAPED=$(printf '%s' "$VAL" | sed "s/'/''/g")
           echo "INSERT OR REPLACE INTO kv_cache (key, value, cached_at) VALUES ('kv:attribute-maybe-rates', '${ESCAPED}', unixepoch());" > /tmp/kv-upsert-maybe-rates.sql

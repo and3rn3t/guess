@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 
 /**
@@ -45,6 +45,40 @@ export class GamePage {
   /** Waits until the Yes answer button is visible (question card rendered). */
   async waitForQuestion() {
     await expect(this.page.getByRole('button', { name: /answer yes/i })).toBeVisible()
+  }
+
+  /**
+   * Waits until `content` is fully opaque and the page has stopped animating.
+   * `toBeVisible` already passes mid-fade, when text is see-through and its
+   * contrast is too low. Endless animations (e.g. floating icons) don't count.
+   */
+  async waitForFadeIn(content: Locator) {
+    await expect(content).toBeVisible()
+    await expect
+      .poll(() =>
+        content.evaluate((element) => {
+          let opacity = 1
+          for (let el: Element | null = element; el; el = el.parentElement) {
+            opacity *= Number(getComputedStyle(el).opacity)
+          }
+          const animating = document
+            .getAnimations()
+            .filter(
+              (a) =>
+                a.playState === 'running' &&
+                a.effect?.getComputedTiming().iterations !== Infinity,
+            ).length
+          return { opacity, animating }
+        }),
+      )
+      .toEqual({ opacity: 1, animating: 0 })
+  }
+
+  /** Waits until the question card has finished fading in. */
+  async waitForQuestionSettled() {
+    await this.waitForQuestion()
+    // Not the Yes button: on phones it is in a bar that doesn't fade with the card.
+    await this.waitForFadeIn(this.page.getByText(/^question \d+ of \d+$/i))
   }
 
   /** Waits for the question card, then clicks the given answer button. */
