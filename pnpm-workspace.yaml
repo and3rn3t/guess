@@ -27,6 +27,8 @@ overrides:
   fast-xml-parser: '>=5.7.0'
   fast-uri: '>=3.1.2'
   ip-address: '>=10.1.1'
+  # estimo pins nanoid 5.1.5 exactly.
+  estimo>nanoid: ^5.1.11
   postcss: '>=8.5.10'
   uuid: '>=11.1.1'
 

@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Security updates for indirect packages** — `ws`, `js-yaml`, `nanoid`, `metro` (which no longer needs `image-size`) and `typescript-eslint` are at versions without known high-severity alerts. `nanoid` needs an override in [pnpm-workspace.yaml](pnpm-workspace.yaml), as `estimo` pins it.
 - **Character grid labels are readable** — in [PossibilityGrid.tsx](src/components/PossibilityGrid.tsx) the name label was dimmed along with its dot (contrast 3.58:1 on phones, 4.5:1 needed). Only the dot is dimmed now. The A11Y.1 Lobby and Question tests also wait for the fade-in to finish, so they no longer fail at random or miss this.
 
 ### Added
