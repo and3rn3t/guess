@@ -383,11 +383,15 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ── Deploy preview (PRs) ────────────────────────────────────
+  # Not in a run Dependabot starts: GitHub gives those no Actions secrets, so
+  # wrangler has no token. pr-report and lighthouse need this job and skip too.
+  # Someone else's push to a Dependabot branch still gets a preview.
   deploy-preview:
     needs: [checks-static, checks-tests, build, test-e2e]
     if: |
       !cancelled() &&
       github.event_name == 'pull_request' &&
+      github.actor != 'dependabot[bot]' &&
       needs.checks-static.result == 'success' &&
       needs.checks-tests.result == 'success' &&
       needs.build.result == 'success' &&
