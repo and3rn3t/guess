@@ -1,2 +1,6 @@
 .husky/commit-msg
 commitlint.config.mjs
+# No Prettier here: it is not installed, and the template's hook failed every commit (#270)
+.lintstagedrc.json
+# Its own area:* labels for the engine, admin, enrichment, database, mobile, CI and frontend
+.github/labeler.yml
