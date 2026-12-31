@@ -18,7 +18,7 @@
 └────────────────────────────┼─────────────────────────────┘
                              │ HTTPS
 ┌────────────────────────────┼─────────────────────────────┐
-│  Cloudflare Pages          │                             │
+│  Cloudflare Workers        │                             │
 │  ┌─────────────────────────▼───────────────────────────┐ │
 │  │  Workers (functions/api/)                           │ │
 │  │  ┌──────────┐ ┌────────────┐ ┌───────────────────┐ │ │
@@ -34,7 +34,7 @@
 └──────────────────────────────────────────────────────────┘
 ```
 
-**Tech stack**: React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS v4 · shadcn/ui · motion/react · Cloudflare Pages/Workers/D1/R2
+**Tech stack**: React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS v4 · shadcn/ui · motion/react · Cloudflare Workers/D1/R2
 
 Mobile iOS track: React Native / Expo parity delivery with shared backend contracts and shared game semantics. See `docs/mobile/ios-architecture-map.md` and `docs/mobile/ios-feature-parity-plan.md`.
 
@@ -302,7 +302,7 @@ Additional phases: `manage`, `demo`, `stats`, `compare`, `coverage`, `recommende
 
 ### Cloudflare Bindings
 
-Current bindings declared under `[env.production]` and mirrored in `[env.preview]` (`wrangler.toml`):
+Current bindings, declared for both environments in [worker/cloudflare.config.ts](worker/cloudflare.config.ts):
 
 | Binding | Type | Production resource | Preview resource | Purpose |
 |---|---|---|---|---|
@@ -311,9 +311,9 @@ Current bindings declared under `[env.production]` and mirrored in `[env.preview
 | `LLM_COSTS` | Analytics Engine | `llm_costs` | `llm_costs_preview` | Per-request LLM cost telemetry (I.2) |
 | `WORKER_TAIL` | Analytics Engine | `worker_tail` | `worker_tail_preview` | Worker observability rows (I.4) |
 | `AI` | Workers AI | shared | shared | Question dedup embeddings (B.4) |
-| `RATE_LIMITER` | Durable Object | (dashboard) | (dashboard) | Per-IP rate limiting (`functions/_rate-limiter-do.ts`) |
+| `RATE_LIMITER` | Durable Object | (not bound) | (not bound) | Per-IP rate limiting (`functions/_rate-limiter-do.ts`). Requests pass unlimited while it isn't bound. |
 
-KV bindings (`GUESS_KV`, `GUESS_ASSETS`) were removed in v1.7 — see [KV (Removed)](#kv-removed). Tail Worker consumer is wired via the Cloudflare dashboard (Pages projects do not support `tail_consumers` in `wrangler.toml`).
+KV bindings (`GUESS_KV`, `GUESS_ASSETS`) were removed in v1.7 — see [KV (Removed)](#kv-removed). The Tail Worker isn't connected: see [tail-worker/cloudflare.config.ts](tail-worker/cloudflare.config.ts).
 
 ### D1 (SQLite)
 
@@ -327,7 +327,7 @@ Primary database for the server-side engine and character catalog.
 
 ### KV (Removed)
 
-All game-session and automation-report data previously stored in KV has been migrated to D1 (`kv_cache` and `session_state` tables via migration `0047_kv_migration.sql`). The `_d1_cache.ts` helper provides `d1CacheGet`/`d1CachePut`/`d1ConfigGet*` utilities for D1-backed cache access. `GUESS_KV` and `GUESS_ASSETS` bindings have been removed from `wrangler.toml`.
+All game-session and automation-report data previously stored in KV has been migrated to D1 (`kv_cache` and `session_state` tables via migration `0047_kv_migration.sql`). The `_d1_cache.ts` helper provides `d1CacheGet`/`d1CachePut`/`d1ConfigGet*` utilities for D1-backed cache access. `GUESS_KV` and `GUESS_ASSETS` bindings have been removed.
 
 Legacy v1 API endpoints (`/api/characters`, `/api/questions`, `/api/corrections`, `/api/stats`, `/api/sync`) have been fully removed (RF.3). Their last form was 410 Gone stubs; the route files no longer exist. All callers must use the `/api/v2/*` successors.
 
@@ -349,8 +349,8 @@ Object storage for character images.
 
 ### Workers AI (`AI` binding)
 
-Optional Cloudflare Workers AI binding (`[ai] binding = "AI"` under both
-`[env.production]` and `[env.preview]` in `wrangler.toml`). Used by B.4
+Optional Cloudflare Workers AI binding (`AI` in
+[worker/cloudflare.config.ts](worker/cloudflare.config.ts), left out locally). Used by B.4
 question deduplication via `@cf/baai/bge-base-en-v1.5` (768-dim embeddings,
 ~1 neuron per call, 10k neurons/day on the free tier). The binding is
 declared optional in `Env` (`AI?: Ai`) so local dev without the binding still
@@ -432,10 +432,9 @@ Two parallel observability streams keep the hot path off D1:
    and writes one structured AE data point per request
    (`worker_tail` / `worker_tail_preview` datasets) via
    [tail-worker/src/_tail_metrics.ts](tail-worker/src/_tail_metrics.ts). This
-   powers the AN.29 latency budget panel and AN.30 live-ops strip. The
-   consumer is wired through the Cloudflare dashboard
-   (Pages → guess → Settings → Functions → Tail consumers) because Pages
-   projects don't accept `tail_consumers` in `wrangler.toml`.
+   powers the AN.29 latency budget panel and AN.30 live-ops strip. It
+   isn't connected today: `functions/_middleware.ts` writes the same rows. To
+   connect it, add `tailConsumers` in `worker/cloudflare.config.ts`.
 
 2. **D1 `error_logs` table (forensic detail)** — handlers call
    `logError(context.env, source, level, message, err, ctx)` from
@@ -468,15 +467,15 @@ Two parallel observability streams keep the hot path off D1:
 
    **Operator deploy sequence for the PI.3.b flag flip:**
 
-   1. `wrangler deploy --config tail-worker/wrangler.toml --env production`
-      (and `--env preview` for staging) — Tail Worker now has a `GUESS_DB`
+   1. `pnpm deploy:tail` (and `pnpm deploy:tail:preview` for staging), and
+      connect it as above — Tail Worker now has a `GUESS_DB`
       binding and the `_error_log_writer` writer is live but inert
       (envelopes are not yet being emitted by the main Worker).
    2. Trigger an error (or wait for one), confirm a row lands in
       `error_logs` via `/admin/error-logs` from the legacy main-Worker
       D1 path — sanity that nothing regressed.
-   3. Set `ERROR_LOG_VIA_TAIL=1` in `wrangler.toml` `[env.production.vars]`,
-      deploy main Pages worker. `logError` now emits envelopes; the Tail
+   3. Set `ERROR_LOG_VIA_TAIL` to `1` for production in
+      `worker/cloudflare.config.ts` and deploy the game's Worker. `logError` now emits envelopes; the Tail
       Worker drains them.
    4. After ≥7 days of clean dual-stream observation
       (`error_logs` keeps receiving rows, no new gap in `/admin/error-logs`),
@@ -566,9 +565,10 @@ Calibration queries live in [docs/guess-readiness-queries.sql](docs/guess-readin
 |---|---|---|
 | `5 0 * * *` (00:05 daily) | `functions/cron/index.ts` → `runScheduled` | Nightly housekeeping. Logs a `cron.tick`, runs AN.33 anomaly checks (`functions/cron/_anomaly_check.ts`), then runs guarded admin automation (`functions/cron/_automation.ts`): daily data-quality snapshot capture, duplicate-embedding backfill, one-step enrichment kick, and optional auto-retirement for low-signal questions. |
 
-Cron Triggers for the Pages project must be enabled via the Cloudflare dashboard
-(Workers & Pages → guess → Settings → Triggers → Add Cron Trigger). `wrangler.toml`
-`[triggers]` is read by Workers projects, not Pages.
+**This schedule isn't running.** Pages never started it, and the Worker keeps it off so that
+moving there starts no paid AI calls. To turn it on, add a `scheduled` handler that calls
+`functions/cron/index.ts` to `worker/index.ts` and
+`triggers: [triggers.scheduled({ schedule: '5 0 * * *' })]` to `worker/cloudflare.config.ts`.
 
 **AN.33 anomaly alerts** — the nightly cron computes a 14-day baseline (mean ± 2σ)
 per metric over `data_quality_snapshots` (`data_health_score`, `coverage_pct`,
@@ -593,7 +593,7 @@ maintenance workloads behind env flags so operators can stage rollout safely:
   and `AUTO_RETIRE_WINDOW_DAYS` (default 30).
 
 Each run writes a summary report to D1 (`kv_cache` table, key `admin:automation:last-run`)
-and logs a `cron.automation` event for `wrangler tail` observability.
+and logs a `cron.automation` event for `pnpm tail`.
 
 ### Data Quality Gate (DQ.1)
 
@@ -869,7 +869,32 @@ push/PR  ──►├── test ──────┼──► build ──► 
 | build | `vite build` |
 | test-e2e | Playwright (Chromium + Firefox + Mobile) against built artifact |
 
-> Deploy is handled by Cloudflare Pages' built-in Git integration (no CI workflow needed).
+### Deployment
+
+`cf`, Cloudflare's command line tool, deploys two Workers from [worker/](worker):
+
+| Worker | Address | Deployed by |
+|---|---|---|
+| `guess-site` | andernator.com, guess.andernet.dev | CI on every push to `main`, or `pnpm run deploy` |
+| `guess-site-preview` | guess-preview.andernet.dev | CI on every pull request that isn't from a bot, or `pnpm deploy:preview` |
+
+Each pull request also gets a copy at an address of its own (`cf previews deploy`). It uses the preview
+database but has no secrets, so its pages work and it can't start a game.
+
+`worker/router.ts` turns the files in `functions/` into addresses, by the rules Cloudflare Pages had. Every
+request goes through `functions/_middleware.ts` first.
+
+**Secrets** are set on each Worker and stay there. A deploy stops when a required one is missing, so the first
+deploy brings them in a file (`NAME=value` lines; names that end in `.local` are never committed):
+
+```zsh
+pnpm deploy:preview --secrets-file ../preview-secrets.local     # COOKIE_SECRET, OPENAI_API_KEY
+pnpm run deploy --secrets-file ../production-secrets.local      # the same two and AI_GATEWAY_TOKEN
+pnpm exec cf workers secrets update ADMIN_CREDENTIAL --worker guess-site --type secret_text   # change or add one
+```
+
+**Data scripts** still call `wrangler d1 execute`, because `cf` can't run a file of SQL against a database. The
+small `wrangler.toml` is only for them.
 
 **Coverage targets** (vitest.config.ts): 80% lines, 65% branches, 75% functions
 
@@ -882,7 +907,6 @@ push/PR  ──►├── test ──────┼──► build ──► 
 ```zsh
 # Shell completions
 pnpm completion >> ~/.zshrc
-wrangler completion >> ~/.zshrc
 
 # Project aliases (gdev, gval, gtest, gtail, gdoctor, …)
 echo "source $(pwd)/scripts/aliases.sh" >> ~/.zshrc
@@ -893,7 +917,7 @@ source ~/.zshrc
 
 | File | Purpose |
 |---|---|
-| `.dev.vars` | Cloudflare Pages Functions secrets for local dev (`pnpm cf:dev`). Copy from `.dev.vars.example`. |
+| `.dev.vars` | The Worker's secrets for local dev (`pnpm cf:dev`). Copy from `.dev.vars.example`. |
 | `.env` | Script-only credentials (`R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) used by ingest + image upload scripts. |
 
 Required keys are documented in `.dev.vars.example`. Run `pnpm doctor` to verify the environment.
@@ -902,8 +926,8 @@ Required keys are documented in `.dev.vars.example`. Run `pnpm doctor` to verify
 
 | Command | What it does |
 |---|---|
-| `pnpm doctor` | Green/red checklist: Node, pnpm, wrangler auth, `.dev.vars` keys, gitleaks |
-| `pnpm tail` | Pretty-print live Pages Function logs (preview env, colored, header-redacted) |
+| `pnpm doctor` | Green/red checklist: Node, pnpm, Cloudflare login, `.dev.vars` keys, gitleaks |
+| `pnpm tail` | Pretty-print live requests (preview env, colored, no headers) |
 | `pnpm tail --env=production` | Same for production |
 | `pnpm tail --filter=status>=400` | Only show error responses |
 | `pnpm tail --filter=path~/api/v2` | Only show matching paths (regex) |

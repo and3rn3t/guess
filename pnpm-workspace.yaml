@@ -1,6 +1,9 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  # Each is its own package, so `cf` packs a Worker there and leaves the app's Vite set-up alone
+  - 'worker'
+  - 'tail-worker'
 
 allowBuilds:
   '@scarf/scarf': true

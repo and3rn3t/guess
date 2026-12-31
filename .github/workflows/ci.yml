@@ -45,6 +45,7 @@ jobs:
               - 'apps/**'
               - 'src/**'
               - 'functions/**'
+              - 'worker/**'
               - 'packages/**'
               - 'scripts/**'
               - 'docs/openapi*'
@@ -59,7 +60,6 @@ jobs:
               - 'tsconfig.json'
               - 'tailwind.config.js'
               - 'components.json'
-              - 'wrangler.toml'
               - '.github/workflows/ci.yml'
               - '.github/actions/setup/action.yml'
               - '.github/actions/smoke-test-url/action.yml'
@@ -358,7 +358,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ env.CF_ACCOUNT_ID }}
         # Applies migrations against a local SQLite instance (--local) to
         # validate SQL parses correctly — catches column drift, CHECK violations,
-        # and unparsable SQL. (--dry-run was removed from wrangler; DX.12)
+        # and unparsable SQL.
         run: |
           set -o pipefail
           pnpm migrate:dry-run:preview 2>&1 | tee .ci-artifacts/db-checks/migrate-dry-run-preview.log
@@ -386,7 +386,7 @@ jobs:
 
   # ── Deploy preview (PRs) ────────────────────────────────────
   # Not in a run Dependabot starts: GitHub gives those no Actions secrets, so
-  # wrangler has no token. pr-report and lighthouse need this job and skip too.
+  # cf has no token. pr-report and lighthouse need this job and skip too.
   # Someone else's push to a Dependabot branch still gets a preview.
   deploy-preview:
     needs: [checks-static, checks-tests, build, test-e2e]
@@ -407,12 +407,7 @@ jobs:
       name: preview
       url: ${{ steps.deploy.outputs.deployment-url }}
     steps:
-      # Checkout repo so wrangler can find the sibling `functions/` directory
-      # — `pages deploy dist` only ships the static dir; Functions are picked up
-      # from `<repo-root>/functions/` at deploy time.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      # Full setup (pnpm install) so wrangler in devDependencies is available
-      # to `pnpm exec wrangler` used internally by wrangler-action.
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -429,24 +424,25 @@ jobs:
         run: |
           title=$(echo "$RAW_TITLE" | LC_ALL=C tr -cd '[:print:]' | tr -d '"')
           echo "title=$title" >> "$GITHUB_OUTPUT"
-      - name: Deploy to Cloudflare Pages (preview)
+      - name: Put up this pull request's own copy
         id: deploy
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=guess --branch=${{ github.head_ref }} --commit-message="${{ steps.meta.outputs.title }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW: pr-${{ github.event.pull_request.number }}
+        run: |
+          set -o pipefail
+          pnpm --silent --dir worker exec cf previews deploy --mode preview --preview-name "$PREVIEW" | tee preview.json
+          echo "deployment-url=$(jq -er '.preview_urls[0]' preview.json)" >> "$GITHUB_OUTPUT"
 
-      # guess-preview.andernet.dev follows the `preview` branch alias, so it
-      # shows whichever PR built last. Dependency bots don't get to replace
-      # the feature someone is looking at.
+      # guess-preview.andernet.dev shows whichever PR built last. Dependency
+      # bots don't get to replace the feature someone is looking at.
       - name: Update guess-preview.andernet.dev
         if: github.event.pull_request.user.type != 'Bot'
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=guess --branch=preview --commit-message="${{ steps.meta.outputs.title }}"
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --dir worker exec cf deploy --mode preview
 
       - name: Prepare deploy-preview artifacts
         run: mkdir -p .ci-artifacts/deploy-preview
@@ -504,34 +500,22 @@ jobs:
       name: production
       url: https://guess.andernet.dev
     steps:
-      # Checkout repo so wrangler can find the sibling `functions/` directory
-      # — `pages deploy dist` only ships the static dir; Functions are picked up
-      # from `<repo-root>/functions/` at deploy time.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      # Full setup (pnpm install) so wrangler in devDependencies is available
-      # to `pnpm exec wrangler` used internally by wrangler-action.
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: dist
           path: dist
-      # Extract the commit subject line, strip non-ASCII characters, and strip
-      # double quotes. Cloudflare Pages API (code 8000111) rejects multi-byte
-      # Unicode. Double quotes break wrangler-action's shell interpolation of
-      # --commit-message="..." when the subject itself contains quotes (e.g.
-      # "Did you know?"). Both hazards are removed here.
       - name: Extract commit subject
         id: meta
         run: |
           subject=$(git log -1 --pretty=%s | LC_ALL=C tr -cd '[:print:]' | tr -d '"')
           echo "subject=$subject" >> "$GITHUB_OUTPUT"
-      - name: Deploy to Cloudflare Pages (production)
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4
-        id: deploy
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=guess --commit-message="${{ steps.meta.outputs.subject }}"
+      - name: Deploy to Cloudflare (production)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --dir worker exec cf deploy
 
       - name: Prepare deploy-production artifacts
         run: mkdir -p .ci-artifacts/deploy-production

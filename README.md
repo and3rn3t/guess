@@ -7,7 +7,7 @@
 [![CI](https://github.com/and3rn3t/guess/actions/workflows/ci.yml/badge.svg)](https://github.com/and3rn3t/guess/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
-[![Cloudflare Pages](https://img.shields.io/badge/Deployed%20on-Cloudflare%20Pages-F38020?logo=cloudflare&logoColor=white)](https://andernator.com)
+[![Cloudflare Workers](https://img.shields.io/badge/Deployed%20on-Cloudflare%20Workers-F38020?logo=cloudflare&logoColor=white)](https://andernator.com)
 
 Think of a character. The AI asks strategic yes/no questions, uses Bayesian probability scoring and information gain optimization to narrow down the possibilities, then makes its guess — with full reasoning transparency showing you exactly how it thinks.
 
@@ -54,7 +54,7 @@ Think of a character. The AI asks strategic yes/no questions, uses Bayesian prob
 | Styling | Tailwind CSS v4 · shadcn/ui · motion/react |
 | Data | Cloudflare D1 (SQLite) · R2 |
 | AI | OpenAI GPT-4o via Cloudflare AI Gateway |
-| Platform | Cloudflare Pages + Workers |
+| Platform | Cloudflare Workers |
 | Testing | Vitest · Playwright · MSW |
 | Icons | Phosphor Icons · Lucide |
 | Charts | Recharts · D3 |
@@ -105,10 +105,10 @@ pnpm dev
 
 | Command | Description |
 |---|---|
-| `pnpm deploy` | Build + deploy to Cloudflare Pages (production) |
+| `pnpm deploy` | Build + deploy to Cloudflare (production) |
 | `pnpm deploy:preview` | Build + deploy preview branch |
 | `pnpm cf:login` | Authenticate with Cloudflare |
-| `pnpm cf:dev` | Local Pages + Functions dev server with bindings |
+| `pnpm cf:dev` | Local Worker with the app, the API and a local database |
 | `pnpm deploy:tail` | Deploy tail worker to production |
 | `pnpm deploy:tail:preview` | Deploy tail worker to preview |
 
@@ -139,7 +139,7 @@ For the complete script catalog (simulation, reconciliation, agreement scoring, 
 
 ## Architecture
 
-The app runs as a React SPA on Cloudflare Pages with Workers handling API endpoints, D1 for the character database, KV for game sessions, and R2 for character images.
+The app runs as a React SPA on a Cloudflare Worker that also handles the API endpoints, D1 for the character database, KV for game sessions, and R2 for character images.
 
 ```
 Client (React SPA)  →  Cloudflare Workers  →  D1 / KV / R2
@@ -169,7 +169,7 @@ e2e/                   # Playwright E2E tests
 
 ## Deployment
 
-Deployed to [Cloudflare Pages](https://andernator.com) via `wrangler`. See [`.github/prompts/deploy.prompt.md`](.github/prompts/deploy.prompt.md) for deployment guide and the [CI pipeline](.github/workflows/ci.yml) for automated deployments.
+Deployed to [Cloudflare Workers](https://andernator.com) with `cf`, Cloudflare's command line tool. See [`.github/prompts/deploy.prompt.md`](.github/prompts/deploy.prompt.md) for deployment guide and the [CI pipeline](.github/workflows/ci.yml) for automated deployments.
 
 ```bash
 pnpm deploy            # Production

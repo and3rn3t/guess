@@ -22,6 +22,7 @@ export default defineConfig({
       'packages/**/*.test.ts',
       'scripts/**/*.test.ts',
       'tail-worker/**/*.test.ts',
+      'worker/**/*.test.ts',
     ],
     coverage: {
       provider: 'v8',

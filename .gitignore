@@ -30,6 +30,9 @@ dist-ssr
 .env.local
 .dev.vars
 
+# Built by `cf` (worker/ and tail-worker/)
+.cloudflare/
+
 # Staging data (local ingestion DB) — ignore everything in data/ except the
 # explicitly-allowed hand-curated files below.
 data/*

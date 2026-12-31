@@ -1,23 +1,23 @@
 ---
-description: "Deploy the app to Cloudflare Pages or troubleshoot deployment issues."
+description: "Deploy the app to Cloudflare Workers or troubleshoot deployment issues."
 mode: "agent"
 ---
 
 # Deploy to Cloudflare
 
-Deploy the Guess game to Cloudflare Pages.
+Deploy the Guess game to Cloudflare Workers.
 
 ## Prerequisites
-- Authenticated with Cloudflare: `pnpm cf:login` (runs `wrangler login`)
+- Authenticated with Cloudflare: `pnpm cf:login` (runs `cf auth login`)
 - Project builds cleanly: `pnpm build`
 
 ## Deployment Commands
 - **Production**: `pnpm deploy` — builds and deploys to production
 - **Preview**: `pnpm deploy:preview` — builds and deploys to a preview URL
-- **Local with CF bindings**: `pnpm cf:dev` — runs Vite dev server with Wrangler proxying Cloudflare bindings
+- **Local with CF bindings**: `pnpm cf:dev` — builds the app, then runs the Worker locally on port 8788 with a local database
 
 ## Configuration
-- `wrangler.toml` — Cloudflare Pages config (project name: `guess`, output: `dist/`)
+- `worker/cloudflare.config.ts` — the Workers `guess-site` (production) and `guess-site-preview` (preview): addresses, bindings and settings
 - Build command: `tsc -b --noCheck && vite build`
 - Output directory: `dist/`
 - See [ARCHITECTURE.md](../../ARCHITECTURE.md) for CI/CD pipeline details and infrastructure bindings
@@ -31,7 +31,8 @@ Deploy the Guess game to Cloudflare Pages.
 ## Troubleshooting
 - "Not logged in" → Run `pnpm cf:login`
 - Build fails → Check `pnpm build` works locally first
-- 404 on routes → This is a SPA; ensure `_headers` file handles client-side routing
-- KV/D1 errors → Verify bindings in `wrangler.toml` match your Cloudflare dashboard
+- 404 on routes → This is a SPA; `notFoundHandling` in `worker/cloudflare.config.ts` opens the app for them. For the API, `worker/router.ts` turns file names in `functions/` into addresses
+- KV/D1 errors → Verify the bindings in `worker/cloudflare.config.ts`
+- "Missing secret" → The first deploy of a Worker needs `--secrets-file` (see ARCHITECTURE.md, Deployment)
 
 {{input}}

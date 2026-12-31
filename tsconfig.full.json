@@ -9,10 +9,12 @@
     "packages",
     "functions",
     "tail-worker",
+    "worker",
     "scripts"
   ],
   "exclude": [
     "dist",
+    "**/.cloudflare",
     "coverage",
     "node_modules"
   ]

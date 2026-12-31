@@ -1,7 +1,7 @@
 # .dev.vars.example — copy to .dev.vars and fill in real values
 #
-# These are injected as environment variables into Cloudflare Pages Functions
-# when running `pnpm cf:dev` (wrangler pages dev) locally.
+# These are given to the game's Worker when running `pnpm cf:dev` locally. A new
+# name also has to be listed in worker/cloudflare.config.ts (mode development).
 # Never commit .dev.vars — it is gitignored.
 #
 # See also: .env.example for script-only credentials (R2, etc.)
@@ -19,19 +19,13 @@ COOKIE_SECRET=local-dev-cookie-secret
 # Format: either `user:pass` (plaintext, legacy) or `sha256:<hex-digest-of-user:pass>` (preferred).
 # To generate the hashed form:
 #   echo -n 'user:pass' | shasum -a 256 | awk '{print "sha256:"$1}'
-# Stored in Cloudflare as the ADMIN_CREDENTIAL secret in production.
+# Stored in Cloudflare as the ADMIN_CREDENTIAL secret on the production Worker.
 ADMIN_CREDENTIAL=admin:changeme
 
 # ── Optional ──────────────────────────────────────────────────────────────────
 
-# Override the AI Gateway URL for local dev (uses prod gateway by default
-# via wrangler.toml [env.production.vars]).
-# CLOUDFLARE_AI_GATEWAY=https://gateway.ai.cloudflare.com/v1/.../openai/...
-
-# Disable cron automation in local dev (default: unset = enabled per wrangler.toml)
-# AUTO_ENRICH_ONE=false
-# AUTO_CAPTURE_DQ_SNAPSHOT=false
-# AUTO_DUPLICATES_BACKFILL=false
+# Settings that aren't secret (the AI Gateway address, AUTO_*) are in
+# worker/cloudflare.config.ts. Change them there.
 
 # PI.3.b — route error_logs writes through the Tail Worker instead of D1.
 # When set to "1", `logError` (functions/api/_helpers.ts) emits a

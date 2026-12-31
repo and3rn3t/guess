@@ -1,0 +1,28 @@
+name: Preview cleanup
+
+# Each pull request gets a copy of the game at an address of its own (ci.yml, deploy-preview).
+# This removes it once the pull request is merged or closed.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+jobs:
+  remove-copy:
+    # GitHub gives a run Dependabot starts no secrets
+    if: github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup
+      - name: Remove this pull request's copy
+        # A pull request that only changed docs never had one
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW: pr-${{ github.event.pull_request.number }}
+        run: pnpm exec cf previews delete "$PREVIEW" --worker guess-site-preview --force

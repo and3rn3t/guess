@@ -1,12 +1,12 @@
 # Copilot Instructions for Guess
 
 ## Project Overview
-AI-powered guessing game deployed on **Cloudflare Pages**. The AI asks strategic yes/no questions to deduce what character the user is thinking of, using Bayesian probability scoring with full reasoning transparency.
+AI-powered guessing game deployed on **Cloudflare Workers**. The AI asks strategic yes/no questions to deduce what character the user is thinking of, using Bayesian probability scoring with full reasoning transparency.
 
 > For full system design, data layer, API reference, and CI/CD details, see [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Tech Stack
-- **Cloudflare Pages** static site + Workers API
+- **Cloudflare Workers**: `worker/` serves the built app and routes to the API in `functions/`
 - React 19 + TypeScript (strict null checks) + Vite 8
 - Tailwind CSS v4 + shadcn/ui (new-york style, `components.json`)
 - `motion/react` for animations (migrated from `framer-motion`)
@@ -46,8 +46,8 @@ pnpm build          # Type-check + build
 pnpm lint           # ESLint
 pnpm validate       # Type-check + lint + test (full check)
 pnpm preview        # Preview build
-pnpm deploy         # Build + deploy to Cloudflare Pages (production)
-pnpm deploy:preview # Build + deploy to Cloudflare Pages (preview)
+pnpm deploy         # Build + deploy to Cloudflare (production)
+pnpm deploy:preview # Build + deploy to Cloudflare (preview)
 pnpm cf:login       # Authenticate with Cloudflare
 pnpm cf:dev         # Dev server with Cloudflare bindings
 ```

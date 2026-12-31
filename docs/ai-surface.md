@@ -80,7 +80,7 @@ All call OpenAI **directly** (not via AI Gateway) because they run from a develo
 
 ## 5. Cloudflare bindings & vars
 
-From [wrangler.toml](../wrangler.toml):
+From [worker/cloudflare.config.ts](../worker/cloudflare.config.ts):
 
 | Binding | Type | Production | Preview | Used by |
 |---|---|---|---|---|

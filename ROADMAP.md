@@ -32,7 +32,7 @@ An item is `✅` only when **all** apply:
 - [ ] Mobile checks pass for mobile-touching scope: `pnpm mobile:typecheck`, `pnpm mobile:guardrails`, `pnpm mobile:reliability-gate`.
 - [ ] [CHANGELOG.md](CHANGELOG.md) updated under Unreleased (or next version).
 - [ ] Roadmap row updated to `✅ YYYY-MM-DD` in the same commit.
-- [ ] New env var / binding / secret / migration documented in [ARCHITECTURE.md](ARCHITECTURE.md) and mirrored in `wrangler.toml` / `.dev.vars.example`.
+- [ ] New env var / binding / secret / migration documented in [ARCHITECTURE.md](ARCHITECTURE.md) and mirrored in `worker/cloudflare.config.ts` / `.dev.vars.example`.
 - [ ] The wave row's "Done when" criterion is verifiably true.
 
 ---
@@ -321,7 +321,7 @@ Done when:
 - [x] Tail Worker parses `event.logs` for `guess_error_event` entries and batch-inserts into `error_logs` via a `GUESS_DB` D1 binding ([tail-worker/src/_error_log_writer.ts](tail-worker/src/_error_log_writer.ts), [tail-worker/src/_error_log_writer.test.ts](tail-worker/src/_error_log_writer.test.ts)).
 - [x] Tail-worker `wrangler.toml` declares the `GUESS_DB` binding (production + preview).
 - [x] All request-path `logError(...)` call sites in `functions/**` pass `context.env` so the flag activates uniformly.
-- [ ] **Operator step:** deploy Tail Worker (`wrangler deploy --config tail-worker/wrangler.toml --env production`), verify rows in `error_logs` via `/admin/error-logs`, then set `ERROR_LOG_VIA_TAIL=1` in `[env.production.vars]`.
+- [ ] **Operator step:** deploy Tail Worker (`pnpm deploy:tail`), verify rows in `error_logs` via `/admin/error-logs`, then set `ERROR_LOG_VIA_TAIL=1` in `[env.production.vars]`.
 - [ ] After ≥7d of clean dual-stream observation, remove the D1 write path from `logError` (drop the `D1Database` overload).
 - [ ] No regression in admin error-logs UI (`/admin/error-logs`).
 
@@ -699,7 +699,7 @@ Done when:
 
 Done when:
 
-- [ ] New binding `VECTORIZE` (`character_vectors` index, 768-dim, cosine) added to [wrangler.toml](wrangler.toml) under both envs.
+- [ ] New binding `VECTORIZE` (`character_vectors` index, 768-dim, cosine) added to [worker/cloudflare.config.ts](worker/cloudflare.config.ts) under both envs.
 - [ ] One-time backfill embeds `name + description + top-attribute summary` per character via `@cf/baai/bge-base-en-v1.5`; upserts into Vectorize with `id = character_id` and metadata `{ category, popularity }`.
 - [ ] New internal endpoint `POST /api/v2/characters/search` returns top-K by vector similarity (admin-only initially).
 - [ ] [ARCHITECTURE.md](ARCHITECTURE.md) Cloudflare Bindings table updated.
@@ -750,7 +750,7 @@ Done when:
 
 Done when:
 
-- [ ] Browser Rendering binding added to [wrangler.toml](wrangler.toml).
+- [ ] Browser Rendering binding added to [worker/cloudflare.config.ts](worker/cloudflare.config.ts).
 - [ ] Optional capture step in enrichment pipeline writes `evidence/<character_id>.png` to R2 alongside the source URL row in `evidence_trail`.
 - [ ] `/admin/characters/<id>` evidence panel renders the screenshot inline with the source URL.
 
