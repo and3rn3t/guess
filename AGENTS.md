@@ -28,7 +28,7 @@ An item is `✅` only when **all** of these are true:
 - [ ] Both builds green: `pnpm build && pnpm build:worker`.
 - [ ] [CHANGELOG.md](CHANGELOG.md) updated under the next unreleased version (or current if patch).
 - [ ] Roadmap row updated to `✅ YYYY-MM-DD` in the same commit as the work.
-- [ ] Any new env var, binding, secret, or migration is documented in [ARCHITECTURE.md](ARCHITECTURE.md) **and** mirrored in `wrangler.toml` / `.dev.vars.example`.
+- [ ] Any new env var, binding, secret, or migration is documented in [ARCHITECTURE.md](ARCHITECTURE.md) **and** mirrored in `worker/cloudflare.config.ts` / `.dev.vars.example`.
 - [ ] The wave row's "Done when" criterion is verifiably true.
 
 ## Commit conventions

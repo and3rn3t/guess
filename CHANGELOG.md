@@ -8,6 +8,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The game runs on Cloudflare Workers instead of Cloudflare Pages** — Cloudflare's newer command line tool, `cf`, deploys only Workers. [worker/](worker) serves the built app and routes to the API files in `functions/`, which stay where they are. Settings moved from `wrangler.toml` to [worker/cloudflare.config.ts](worker/cloudflare.config.ts). The data scripts keep `wrangler` for running SQL files. See [ARCHITECTURE.md, Deployment](ARCHITECTURE.md#deployment).
+
+### Fixed
+
+- **/about and /credits open their pages** — a redirect rule sent both to the home page. The rules in `public/_redirects` aren't needed, so the file is gone.
+
 ### Fixed
 
 - **Security updates for indirect packages** — `ws`, `js-yaml`, `nanoid`, `metro` (which no longer needs `image-size`) and `typescript-eslint` are at versions without known high-severity alerts. `nanoid` needs an override in [pnpm-workspace.yaml](pnpm-workspace.yaml), as `estimo` pins it.

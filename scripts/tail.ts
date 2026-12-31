@@ -1,9 +1,9 @@
 #!/usr/bin/env tsx
 /**
- * pnpm tail — pretty-print wrangler Pages deployment tail
+ * pnpm tail — pretty-print the game's live requests
  *
- * Wraps `wrangler pages deployment tail guess` with colored output,
- * optional filtering, and header redaction.
+ * Wraps `cf observability tail` with colored output and optional filtering.
+ * It prints no headers.
  *
  * Usage:
  *   pnpm tail                          # tail preview environment
@@ -11,9 +11,6 @@
  *   pnpm tail --filter=status>=400     # only show error responses
  *   pnpm tail --filter=path~/api/v2    # only show matching paths (regex)
  *   pnpm tail --env=production --filter=status>=500
- *
- * Note: `wrangler tail` only works for standalone Workers.
- * Pages Functions must use `wrangler pages deployment tail`.
  */
 import { spawn } from 'node:child_process'
 
@@ -79,22 +76,18 @@ function colorMethod(method: string): string {
 
 // ── Event types ───────────────────────────────────────────────────────────────
 
-interface WranglerTailEvent {
-  event?: {
-    request?: {
-      method?: string
-      url?: string
-      headers?: Record<string, string>
+/** One line of `cf observability tail`: a finished request, or something it logged. */
+interface TailEvent {
+  timestamp?: number
+  $metadata?: { level?: string; message?: string; error?: string }
+  $workers?: {
+    event?: {
+      request?: { method?: string; url?: string }
+      response?: { status?: number }
     }
-    response?: {
-      status?: number
-    }
+    outcome?: string
+    cpuTimeMs?: number
   }
-  eventTimestamp?: number
-  outcome?: string
-  cpuTime?: number
-  exceptions?: Array<{ name: string; message: string }>
-  logs?: Array<{ message: string[] }>
 }
 
 // ── Filtering ─────────────────────────────────────────────────────────────────
@@ -103,10 +96,10 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
-function shouldShow(ev: WranglerTailEvent): boolean {
+function shouldShow(ev: TailEvent): boolean {
   if (!filter) return true
-  const status = ev.event?.response?.status ?? 0
-  const url = ev.event?.request?.url ?? ''
+  const status = ev.$workers?.event?.response?.status ?? 0
+  const url = ev.$workers?.event?.request?.url ?? ''
   const path = (() => {
     try {
       return new URL(url).pathname
@@ -133,13 +126,13 @@ function shouldShow(ev: WranglerTailEvent): boolean {
 
 // ── Rendering ─────────────────────────────────────────────────────────────────
 
-function renderEvent(ev: WranglerTailEvent): void {
-  const req = ev.event?.request
-  const res = ev.event?.response
+function renderEvent(ev: TailEvent): void {
+  const req = ev.$workers?.event?.request
+  const res = ev.$workers?.event?.response
   if (!req) return
 
-  const ts = ev.eventTimestamp
-    ? new Date(ev.eventTimestamp).toISOString().replace('T', ' ').slice(0, 23)
+  const ts = ev.timestamp
+    ? new Date(ev.timestamp).toISOString().replace('T', ' ').slice(0, 23)
     : new Date().toISOString().replace('T', ' ').slice(0, 23)
 
   const method = req.method ?? 'GET'
@@ -150,33 +143,31 @@ function renderEvent(ev: WranglerTailEvent): void {
     // keep raw url
   }
   const status = res?.status ?? 0
-  const cpu = ev.cpuTime != null ? ` ${DIM}${ev.cpuTime}ms${RESET}` : ''
-  const outcome =
-    ev.outcome && ev.outcome !== 'ok' ? ` ${YELLOW}[${ev.outcome}]${RESET}` : ''
+  const cpuTime = ev.$workers?.cpuTimeMs
+  const cpu = cpuTime != null ? ` ${DIM}${cpuTime}ms${RESET}` : ''
+  const result = ev.$workers?.outcome
+  const outcome = result && result !== 'ok' ? ` ${YELLOW}[${result}]${RESET}` : ''
 
   console.log(
     `${DIM}${ts}${RESET}  ${colorMethod(method)} ${BOLD}${path}${RESET}  ${colorStatus(status)}${cpu}${outcome}`,
   )
 
-  // Print exceptions inline
-  if (ev.exceptions?.length) {
-    for (const ex of ev.exceptions) {
-      console.log(`  ${RED}↳ ${ex.name}: ${ex.message}${RESET}`)
-    }
-  }
+  // An error is a line of its own that names the request it belongs to
+  const error = ev.$metadata?.error ?? (ev.$metadata?.level === 'error' ? ev.$metadata.message : null)
+  if (error) console.log(`  ${RED}↳ ${error}${RESET}`)
 }
 
-// ── Spawn wrangler ────────────────────────────────────────────────────────────
+// ── Spawn cf ──────────────────────────────────────────────────────────────────
 
-const projectName = 'guess'
-const wranglerArgs = ['pages', 'deployment', 'tail', projectName, '--format=json', `--env=${env}`]
+const worker = env === 'production' ? 'guess-site' : 'guess-site-preview'
+const cfArgs = ['observability', 'tail', '--worker', worker]
 
 console.log(
   `${BOLD}guess tail${RESET}  env=${CYAN}${env}${RESET}${filter ? `  filter=${MAGENTA}${filterStr}${RESET}` : ''}`,
 )
-console.log(`${DIM}wrangler ${wranglerArgs.join(' ')}${RESET}\n`)
+console.log(`${DIM}cf ${cfArgs.join(' ')}${RESET}\n`)
 
-const proc = spawn('wrangler', wranglerArgs, {
+const proc = spawn('cf', cfArgs, {
   stdio: ['inherit', 'pipe', 'inherit'],
 })
 
@@ -191,10 +182,10 @@ proc.stdout.on('data', (chunk: Buffer) => {
     const trimmed = line.trim()
     if (!trimmed) continue
     try {
-      const ev = JSON.parse(trimmed) as WranglerTailEvent
+      const ev = JSON.parse(trimmed) as TailEvent
       if (shouldShow(ev)) renderEvent(ev)
     } catch {
-      // Non-JSON lines (wrangler startup messages) — print as-is
+      // Non-JSON lines (cf's own messages) — print as-is
       if (!trimmed.startsWith('{')) {
         console.log(`${DIM}${trimmed}${RESET}`)
       }

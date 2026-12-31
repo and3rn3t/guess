@@ -1,7 +1,7 @@
 /**
  * H.4 — Source map upload to R2.
  *
- * Runs after `pnpm build`, before `wrangler pages deploy`. For every
+ * Runs after `pnpm build`, before `cf deploy`. For every
  * `dist/assets/*.map` produced by Vite/Rollup:
  *   1. Uploads the map to the R2 `GUESS_IMAGES` bucket under
  *      `maps/{commit_sha}/{filename}` (private — served only via the admin-
@@ -81,25 +81,23 @@ function stripSourceMappingURL(jsPath: string): void {
   if (cleaned !== contents) writeFileSync(jsPath, cleaned)
 }
 
-function uploadMap(env: 'production' | 'preview', sha: string, file: string): void {
+function uploadMap(sha: string, file: string): void {
   assertSafeSha(sha)
   assertSafeAssetName(file)
   const localPath = join(DIST_ASSETS, file)
   const remoteKey = `maps/${sha}/${file}`
-  // R2 is shared across envs in this project (single GUESS_IMAGES bucket); the
-  // `--env` flag still selects the correct credentials/account context.
+  // R2 is shared across envs in this project (single GUESS_IMAGES bucket).
   // Use execFileSync (no shell) so the sha/filename can never be interpreted
   // as shell metacharacters even if validation upstream drifts.
   execFileSync(
-    'wrangler',
+    'cf',
     [
       'r2',
-      'object',
+      'objects',
       'put',
-      `guess-images/${remoteKey}`,
+      remoteKey,
+      '--bucket-name=guess-images',
       `--file=${localPath}`,
-      `--env=${env}`,
-      '--remote',
       '--content-type=application/json',
     ],
     { stdio: 'inherit' },
@@ -122,13 +120,13 @@ function main(): void {
     const fullMapPath = join(DIST_ASSETS, map)
     const stats = statSync(fullMapPath)
     console.log(`  → ${map} (${(stats.size / 1024).toFixed(1)} KB)`)
-    uploadMap(env, sha, map)
+    uploadMap(sha, map)
 
     // Strip sourceMappingURL from the matching .js file (e.g. index-abc.js.map → index-abc.js).
     const jsFile = map.replace(/\.map$/, '')
     stripSourceMappingURL(join(DIST_ASSETS, jsFile))
 
-    // Remove the map from dist so wrangler doesn't ship it publicly.
+    // Remove the map from dist so cf doesn't ship it publicly.
     unlinkSync(fullMapPath)
   }
 

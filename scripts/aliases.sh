@@ -25,7 +25,7 @@ alias gmigratenew="cd $GUESS_DIR && pnpm migrate:create"  # Scaffold a new migra
 
 # ── Utilities ─────────────────────────────────────────────────────────────────
 alias gdoctor="cd $GUESS_DIR && pnpm doctor"     # Environment health check
-alias gtail="cd $GUESS_DIR && pnpm tail"         # Pretty-print wrangler tail (preview by default)
+alias gtail="cd $GUESS_DIR && pnpm tail"         # Pretty-print live requests (preview by default)
 
 # ── Print summary ─────────────────────────────────────────────────────────────
 echo "🎮 guess aliases loaded:"

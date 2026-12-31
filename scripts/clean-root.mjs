@@ -9,6 +9,8 @@ const targets = [
   '.playwright-mcp',
   '.tmp-functions',
   '.wrangler',
+  'tail-worker/.cloudflare',
+  'worker/.cloudflare',
   'coverage',
   'dist',
   'playwright-report',

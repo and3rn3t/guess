@@ -6,7 +6,7 @@ import jsxA11y from 'eslint-plugin-jsx-a11y'
 
 export default [
   ...and3rn3t,
-  { ignores: ['coverage/'] },
+  { ignores: ['coverage/', '**/.cloudflare/'] },
   {
     files: ['**/*.{ts,tsx}'],
     plugins: { 'jsx-a11y': jsxA11y },
@@ -25,7 +25,7 @@ export default [
   },
   {
     // Cloudflare Workers — no React rules, service-worker globals
-    files: ['functions/**/*.ts', 'tail-worker/**/*.ts'],
+    files: ['functions/**/*.ts', 'tail-worker/**/*.ts', 'worker/**/*.ts'],
     languageOptions: {
       globals: { ...globals.browser, ...globals.serviceworker },
     },

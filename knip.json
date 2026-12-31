@@ -17,8 +17,7 @@
   "project": [
     "src/**/*.{ts,tsx}",
     "functions/**/*.ts",
-    "scripts/**/*.ts",
-    "tail-worker/**/*.ts"
+    "scripts/**/*.ts"
   ],
   "ignore": [
     "src/components/ui/**",
@@ -37,6 +36,14 @@
     "swagger-ui-dist"
   ],
   "workspaces": {
+    "worker": {
+      "entry": ["index.ts", "cloudflare.config.ts"],
+      "project": ["*.ts"]
+    },
+    "tail-worker": {
+      "entry": ["src/index.ts", "cloudflare.config.ts"],
+      "project": ["**/*.ts"]
+    },
     "packages/game-engine": {
       "entry": ["src/index.ts"],
       "project": ["src/**/*.ts"]

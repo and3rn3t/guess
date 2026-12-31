@@ -20,7 +20,7 @@ export function AboutPage(): React.JSX.Element {
         <h2 className="text-lg font-semibold text-foreground">Built with</h2>
         <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
           <li>React + TypeScript + Vite</li>
-          <li>Cloudflare Pages + Workers + D1 + KV + R2</li>
+          <li>Cloudflare Workers + D1 + R2</li>
           <li>A shared game engine with Bayesian scoring and adaptive question selection</li>
         </ul>
       </div>

@@ -78,13 +78,12 @@ if (expectedPnpm && actualPnpm.ok) {
   fail('pnpm not found', 'Run: npm install -g pnpm')
 }
 
-// 3. wrangler login
-const wranglerWhoami = run('wrangler whoami 2>/dev/null')
-if (wranglerWhoami.ok && wranglerWhoami.stdout.includes('@')) {
-  const match = wranglerWhoami.stdout.match(/You are logged in.*?as\s+(.+?)(\s|$)/i)
-  pass('wrangler auth', match ? match[1] : 'logged in')
+// 3. Cloudflare login
+const cfWhoami = run('cf auth whoami 2>/dev/null')
+if (cfWhoami.ok) {
+  pass('cf auth', 'logged in')
 } else {
-  fail('wrangler not authenticated', 'Run: pnpm cf:login')
+  fail('cf not authenticated', 'Run: pnpm cf:login')
 }
 
 // 4. .dev.vars exists + required keys present

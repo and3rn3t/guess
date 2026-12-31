@@ -40,7 +40,7 @@ export function CreditsPage(): React.JSX.Element {
       <div className="space-y-2">
         <h2 className="text-lg font-semibold text-foreground">Infrastructure and runtime</h2>
         <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
-          <li>Cloudflare Pages</li>
+          <li>Cloudflare Workers</li>
           <li>Cloudflare Workers</li>
           <li>Cloudflare D1, KV, and R2</li>
           <li>Cloudflare AI Gateway</li>

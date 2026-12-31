@@ -1,13 +1,12 @@
 /// <reference types="@cloudflare/workers-types" />
 /**
- * Cloudflare Pages middleware.
+ * Runs before every request (called by worker/index.ts).
  *
  * Two responsibilities:
  *   1. Gate /admin* + /api/admin* routes behind HTTP Basic Auth.
  *   2. Emit one Workers Analytics Engine data point per request to
- *      `WORKER_TAIL` (I.4 fallback — Pages doesn't support tail_consumers,
- *      so we time `next()` inline and write the same schema the Tail Worker
- *      would have produced).
+ *      `WORKER_TAIL` (I.4: timed around `next()`, in the same schema the Tail Worker
+ *      would produce).
  *
  * Admin credential is read from the `ADMIN_CREDENTIAL` Cloudflare secret
  * (no KV required). Supported formats:
@@ -119,7 +118,7 @@ export const onRequest: PagesFunction<Env> = async (context) => {
       return finalize(await next())
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      // Re-throw so Pages still surfaces the 500 — telemetry is best-effort.
+      // Re-throw so Cloudflare still surfaces the 500 — telemetry is best-effort.
       finalize(new Response('Internal Error', { status: 500 }), msg)
       throw err
     }

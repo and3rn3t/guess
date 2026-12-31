@@ -5,7 +5,7 @@ Guessing game ("Andernator") with a data pipeline behind it. The scripts surface
 ## Stack
 
 - React + TypeScript + Vite; **pnpm** monorepo (`pnpm@11`, Node `>=24`) with `apps/mobile` (Expo/React Native)
-- Cloudflare Pages + D1 (`guess-db` prod / `guess-db-preview`) + tail worker (`tail-worker/`)
+- Cloudflare Workers (`worker/` serves the built app and routes to `functions/`; deployed with `cf`) + D1 (`guess-db` prod / `guess-db-preview`) + tail worker (`tail-worker/`)
 - Tests: Vitest (unit/components/hooks/api/workers), Playwright e2e; husky + commitlint
 
 ## Core workflows
@@ -13,7 +13,7 @@ Guessing game ("Andernator") with a data pipeline behind it. The scripts surface
 ```bash
 pnpm install
 pnpm dev                 # frontend only (port 5000)
-pnpm cf:dev              # full stack: build + local D1 migrations + wrangler pages dev
+pnpm cf:dev              # full stack: build + local D1 migrations + the Worker on port 8788
 pnpm validate            # typecheck:all + lint + test + refactor:guard ← the "am I done" gate
 pnpm validate:strict     # + build, worker dry-run, migration/schema checks, coverage
 pnpm test                # vitest run (test:unit / test:components / test:api for slices)
