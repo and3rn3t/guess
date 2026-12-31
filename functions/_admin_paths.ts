@@ -11,12 +11,16 @@
  *
  * Static assets under `/assets/*` are NOT under either prefix and are
  * therefore unaffected.
+ *
+ * Upper and lower case count as the same, because Cloudflare Pages treats them
+ * as the same when it picks the file that answers.
  */
 export function isAdminPath(path: string): boolean {
+  const lower = path.toLowerCase()
   return (
-    path === '/admin' ||
-    path.startsWith('/admin/') ||
-    path === '/api/admin' ||
-    path.startsWith('/api/admin/')
+    lower === '/admin' ||
+    lower.startsWith('/admin/') ||
+    lower === '/api/admin' ||
+    lower.startsWith('/api/admin/')
   )
 }
