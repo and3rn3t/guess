@@ -3717,17 +3717,76 @@ const IMAGES_GET_RESPONSE_SCHEMA: Record<string, unknown> = {
   additionalProperties: false,
 };
 
+const LLM_ATTRIBUTE_SCHEMA = { type: "string", pattern: "^[\\w-]{1,64}$" };
+const LLM_QUESTION_SCHEMA = { type: "string", maxLength: 300 };
+const LLM_CHARACTER_SCHEMA = { type: "string", minLength: 1, maxLength: 200 };
+const LLM_ANSWER_SCHEMA = { type: "string", enum: ["yes", "no", "maybe", "unknown"] };
+const LLM_PERSONA_SCHEMA = { type: "string", enum: ["sherlock", "watson", "poirot"] };
+const LLM_ANSWERS_SCHEMA = {
+  type: "array",
+  maxItems: 60,
+  items: {
+    type: "object",
+    properties: { question: LLM_QUESTION_SCHEMA, answer: LLM_ANSWER_SCHEMA },
+    required: ["question", "answer"],
+  },
+};
+
+/** One task of src/lib/llm-tasks.ts, which checks the requests. */
+function llmTaskSchema(
+  task: string,
+  properties: Record<string, unknown>,
+  optional: string[] = [],
+): Record<string, unknown> {
+  return {
+    type: "object",
+    properties: { task: { type: "string", enum: [task] }, ...properties },
+    required: ["task", ...Object.keys(properties).filter((name) => !optional.includes(name))],
+  };
+}
+
 const LLM_REQUEST_SCHEMA: Record<string, unknown> = {
+  oneOf: [
+    llmTaskSchema("readAnswer", {
+      text: { type: "string", minLength: 1, maxLength: 500 },
+      question: LLM_QUESTION_SCHEMA,
+      attribute: LLM_ATTRIBUTE_SCHEMA,
+    }),
+    llmTaskSchema("fillAttributes", {
+      character: LLM_CHARACTER_SCHEMA,
+      category: {
+        type: "string",
+        enum: ["video-games", "movies", "anime", "comics", "books", "cartoons", "tv-shows", "pop-culture"],
+      },
+      known: { type: "object", additionalProperties: { type: ["boolean", "null"] } },
+      missing: { type: "array", maxItems: 100, items: LLM_ATTRIBUTE_SCHEMA },
+    }),
+    llmTaskSchema("writeQuestions", {
+      attributes: {
+        type: "array",
+        minItems: 1,
+        maxItems: 5,
+        items: {
+          type: "object",
+          properties: {
+            attribute: LLM_ATTRIBUTE_SCHEMA,
+            percent: { type: "number", minimum: 0, maximum: 100 },
+          },
+          required: ["attribute", "percent"],
+        },
+      },
+    }),
+  ],
+};
+
+const ADMIN_LLM_REQUEST_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
-    prompt: { type: "string", maxLength: 50000 },
+    prompt: { type: "string", minLength: 1, maxLength: 50000 },
     model: { type: "string", enum: ["gpt-4o", "gpt-4o-mini"] },
     jsonMode: { type: "boolean" },
-    jsonSchema: { type: "object", additionalProperties: true },
-    systemPrompt: { type: "string" },
   },
   required: ["prompt", "model"],
-  additionalProperties: false,
 };
 
 const LLM_RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -3739,14 +3798,36 @@ const LLM_RESPONSE_SCHEMA: Record<string, unknown> = {
 };
 
 const LLM_STREAM_REQUEST_SCHEMA: Record<string, unknown> = {
-  type: "object",
-  properties: {
-    prompt: { type: "string", maxLength: 50000 },
-    model: { type: "string", enum: ["gpt-4o", "gpt-4o-mini"] },
-    systemPrompt: { type: "string" },
-  },
-  required: ["prompt", "model"],
-  additionalProperties: false,
+  oneOf: [
+    llmTaskSchema("clueReaction", {
+      question: LLM_QUESTION_SCHEMA,
+      answer: LLM_ANSWER_SCHEMA,
+      suspect: LLM_CHARACTER_SCHEMA,
+      probability: { type: "number", minimum: 0, maximum: 100 },
+      remaining: { type: "integer", minimum: 0 },
+    }),
+    llmTaskSchema(
+      "closingStory",
+      {
+        character: LLM_CHARACTER_SCHEMA,
+        won: { type: "boolean" },
+        answers: LLM_ANSWERS_SCHEMA,
+        remaining: { type: "integer", minimum: 0 },
+        persona: LLM_PERSONA_SCHEMA,
+      },
+      ["persona"],
+    ),
+    llmTaskSchema(
+      "selfMatch",
+      {
+        character: LLM_CHARACTER_SCHEMA,
+        score: { type: "number", minimum: 0, maximum: 1 },
+        answers: LLM_ANSWERS_SCHEMA,
+        persona: LLM_PERSONA_SCHEMA,
+      },
+      ["persona"],
+    ),
+  ],
 };
 
 const LLM_STREAM_RESPONSE_SCHEMA: Record<string, unknown> = {
@@ -4035,13 +4116,18 @@ const OPERATION_METADATA: Record<string, OperationMetadata> = {
     summary: "Fetch character image asset from R2",
     responseSchema: IMAGES_GET_RESPONSE_SCHEMA,
   },
+  "post /api/admin/llm": {
+    summary: "Send any prompt to the AI",
+    requestSchema: ADMIN_LLM_REQUEST_SCHEMA,
+    responseSchema: LLM_RESPONSE_SCHEMA,
+  },
   "post /api/llm": {
-    summary: "Proxy non-streaming LLM completions",
+    summary: "Do an AI task that answers with JSON",
     requestSchema: LLM_REQUEST_SCHEMA,
     responseSchema: LLM_RESPONSE_SCHEMA,
   },
   "post /api/llm-stream": {
-    summary: "Proxy streaming LLM completions",
+    summary: "Do an AI task that answers word by word",
     requestSchema: LLM_STREAM_REQUEST_SCHEMA,
     responseSchema: LLM_STREAM_RESPONSE_SCHEMA,
   },

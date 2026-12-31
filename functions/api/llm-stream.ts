@@ -1,15 +1,7 @@
-import {
-  type Env,
-  getCompletionsEndpoint,
-  getLlmHeaders,
-  getOrCreateUserId,
-  checkRateLimitBestEffort,
-  sanitizeString,
-  logError,
-} from './_helpers'
-
-const MAX_PROMPT_LENGTH = 50_000
-const ALLOWED_MODELS = ['gpt-4o', 'gpt-4o-mini']
+import { StreamTaskSchema, promptFor } from '../../src/lib/llm-tasks'
+import { refuseAiCall } from './_ai_limits'
+import { type Env, getCompletionsEndpoint, getLlmHeaders, logError, parseJsonBodyWithSchema } from './_helpers'
+import { buildProviderErrorResponse } from './_llm_call'
 
 /** Parse a single SSE line from OpenAI into a client-facing SSE chunk, or null to skip */
 function parseSSELine(line: string): string | null {
@@ -31,57 +23,32 @@ function parseSSELine(line: string): string | null {
   return null
 }
 
+/** Does one of the streamed AI tasks in src/lib/llm-tasks.ts for a visitor. The prompt is written here. */
 export const onRequestPost: PagesFunction<Env> = async (context) => {
   const apiKey = context.env.OPENAI_API_KEY
   if (!apiKey) {
     return Response.json({ error: 'LLM not configured', code: 'NO_API_KEY' }, { status: 500 })
   }
 
-  let body: { prompt?: string; model?: string; systemPrompt?: string }
-  try {
-    body = await context.request.json()
-  } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
-  }
+  const body = await parseJsonBodyWithSchema(context.request, StreamTaskSchema)
+  if (!body.success) return body.response
 
-  const { prompt, model, systemPrompt } = body
+  const refusal = await refuseAiCall(context)
+  if (refusal) return refusal
 
-  if (!prompt || typeof prompt !== 'string') {
-    return Response.json({ error: 'Missing or invalid "prompt"' }, { status: 400 })
-  }
-  if (!model || typeof model !== 'string') {
-    return Response.json({ error: 'Missing or invalid "model"' }, { status: 400 })
-  }
-  if (prompt.length > MAX_PROMPT_LENGTH) {
-    return Response.json({ error: 'Prompt too long' }, { status: 400 })
-  }
-  if (!ALLOWED_MODELS.includes(model)) {
-    return Response.json({ error: `Model must be one of: ${ALLOWED_MODELS.join(', ')}` }, { status: 400 })
-  }
-
-  // Rate limiting (shares budget with /api/llm)
-  {
-    const { userId } = await getOrCreateUserId(context.request, context.env)
-    const { allowed } = await checkRateLimitBestEffort(context.env, userId, 'llm', 60)
-    if (!allowed) {
-    return Response.json({ error: 'Rate limit exceeded', code: 'RATE_LIMITED' }, { status: 429 })
-    }
-  }
-
-  // Build messages
-  const messages: Array<{ role: string; content: string }> = []
-  if (systemPrompt && typeof systemPrompt === 'string') {
-    messages.push({ role: 'system', content: sanitizeString(systemPrompt) })
-  }
-  messages.push({ role: 'user', content: prompt })
+  const { system, user, maxTokens } = promptFor(body.data)
 
   try {
     const openaiResponse = await fetch(getCompletionsEndpoint(context.env), {
       method: 'POST',
       headers: getLlmHeaders(context.env),
       body: JSON.stringify({
-        model,
-        messages,
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        max_tokens: maxTokens,
         stream: true,
       }),
     })
@@ -91,23 +58,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       console.error('OpenAI stream error:', openaiResponse.status, errorText)
       context.waitUntil(logError(context.env, 'llm-stream', 'error', `OpenAI stream error ${openaiResponse.status}`, errorText))
 
-      if (openaiResponse.status === 429) {
-        const isQuota = errorText.includes('insufficient_quota')
-        return Response.json(
-          {
-            error: isQuota
-              ? 'API quota exceeded — please check billing'
-              : 'Rate limited by LLM provider',
-            code: isQuota ? 'QUOTA_EXCEEDED' : 'RATE_LIMITED',
-          },
-          { status: 429 },
-        )
-      }
-
-      return Response.json(
-        { error: 'LLM provider error', code: 'PROVIDER_ERROR' },
-        { status: 502 },
-      )
+      return buildProviderErrorResponse(openaiResponse.status, errorText)
     }
 
     // Pipe OpenAI SSE stream to client as our own SSE stream

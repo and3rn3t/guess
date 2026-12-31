@@ -97,7 +97,6 @@ const rules: FileRule[] = [
   // Worker / cron handlers — cohesive single-responsibility server-side handlers.
   { path: 'functions/cron/_automation.ts', maxLines: 690, maxOwnImports: 12 },
   { path: 'functions/api/admin/recommender.ts', maxLines: 590, maxOwnImports: 6 },
-  { path: 'functions/api/llm.ts', maxLines: 470, maxOwnImports: 6 },
 
   // Admin UI route components — comprehensive single-screen views with shared filter state.
   { path: 'src/components/admin/routes/AnalyticsRoute.tsx', maxLines: 610, maxOwnImports: 12 },

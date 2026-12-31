@@ -311,6 +311,7 @@ Current bindings, declared for both environments in [worker/cloudflare.config.ts
 | `LLM_COSTS` | Analytics Engine | `llm_costs` | `llm_costs_preview` | Per-request LLM cost telemetry (I.2) |
 | `WORKER_TAIL` | Analytics Engine | `worker_tail` | `worker_tail_preview` | Worker observability rows (I.4) |
 | `AI` | Workers AI | shared | shared | Question dedup embeddings (B.4) |
+| `AI_LIMITER` | Durable Object | `RateLimiter` in `guess-site` | `RateLimiter` in `guess-site-preview` | Counts the AI calls of visitors (`functions/api/_ai_limits.ts`). Without it, those calls stop. |
 | `RATE_LIMITER` | Durable Object | (not bound) | (not bound) | Per-IP rate limiting (`functions/_rate-limiter-do.ts`). Requests pass unlimited while it isn't bound. |
 
 KV bindings (`GUESS_KV`, `GUESS_ASSETS`) were removed in v1.7 — see [KV (Removed)](#kv-removed). The Tail Worker isn't connected: see [tail-worker/cloudflare.config.ts](tail-worker/cloudflare.config.ts).

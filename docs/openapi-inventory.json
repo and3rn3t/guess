@@ -1,5 +1,5 @@
 {
-  "endpointCount": 81,
+  "endpointCount": 82,
   "endpoints": [
     {
       "filePath": "functions/api/admin/about.ts",
@@ -428,6 +428,18 @@
       "tags": [
         "admin",
         "live-ops"
+      ]
+    },
+    {
+      "filePath": "functions/api/admin/llm.ts",
+      "routePath": "/api/admin/llm",
+      "methods": [
+        "post"
+      ],
+      "domain": "admin",
+      "tags": [
+        "admin",
+        "llm"
       ]
     },
     {

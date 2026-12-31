@@ -96,4 +96,4 @@ export const SYNC_CACHE_TTL = 10 * 60 * 1000; // 10 minutes
 export const LLM_MAX_RETRIES = 2;
 export const LLM_RETRY_BASE_MS = 1000;
 export const LLM_RETRYABLE_STATUSES = new Set([429, 502, 503]);
-export const LLM_NON_RETRYABLE_CODES = new Set(["QUOTA_EXCEEDED", "NO_API_KEY"]);
+export const LLM_NON_RETRYABLE_CODES = new Set(["QUOTA_EXCEEDED", "NO_API_KEY", "LIMIT_REACHED", "NO_LIMITER"]);

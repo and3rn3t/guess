@@ -2,6 +2,7 @@ import type { Persona } from '@guess/game-engine'
 import {
   CLOSE_TO_GUESS_ASIDE,
   EARLY_CONFIDENCE_ASIDE,
+  INJECTION_GUARD,
   confidenceTierPhrase,
   getDifficultyPersona,
   sanitizeForPrompt,
@@ -51,6 +52,25 @@ Confidence: ${Math.round(confidence * 100)}%
 Rephrase this question to feel natural and detective-like. Build on what we already know from recent answers (e.g., "Since they're human, do they..."). If confidence is high, sound more targeted. Keep the same yes/no intent.
 
 Return JSON: { "text": "rephrased question" }`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Reaction to a clue (streaming, during gameplay)
+// ---------------------------------------------------------------------------
+
+export function clueReaction_v1(clue: {
+  question: string
+  answer: string
+  suspect: string
+  probability: number
+  remaining: number
+}): PromptPair {
+  return {
+    system: `You are a sharp detective assistant. React briefly to each clue.\n\n${INJECTION_GUARD}`,
+    user: `The player just answered "${clue.answer}" to: "${sanitizeForPrompt(clue.question)}". \
+Top suspect is now ${sanitizeForPrompt(clue.suspect)} at ${clue.probability}%. ${clue.remaining} characters remain. \
+In 1-2 sentences, react in character to this answer and what it reveals. Be concise and specific.`,
   }
 }
 

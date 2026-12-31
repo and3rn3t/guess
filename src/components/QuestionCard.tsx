@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Question, AnswerValue } from '@/lib/types'
 import { llmWithMeta, LlmError } from '@/lib/llm'
-import { conversationalParse_v1 } from '@/lib/prompts'
 import { toast } from 'sonner'
 import { useSwipeAnswer } from '@/hooks/useSwipeAnswer'
 
@@ -85,8 +84,12 @@ export function QuestionCard({
     if (!freeText.trim()) return
     setIsInterpreting(true)
     try {
-      const { system, user } = conversationalParse_v1(freeText, question.text, question.attribute)
-      const result = await llmWithMeta({ prompt: user, model: 'gpt-4o-mini', jsonMode: true, systemPrompt: system })
+      const result = await llmWithMeta({
+        task: 'readAnswer',
+        text: freeText.trim().slice(0, 500),
+        question: question.text,
+        attribute: question.attribute,
+      })
       const parsed = JSON.parse(result.content) as { value: AnswerValue; confidence: number }
       if (['yes', 'no', 'maybe', 'unknown'].includes(parsed.value)) {
         onAnswer(parsed.value)

@@ -1,5 +1,5 @@
 import { ALL_KNOWN_ATTRIBUTES, type AttributeRecommendation } from './attributeRecommender'
-import { llm } from '@/lib/llm'
+import { adminLlm } from '@/lib/llm'
 import { AttributeRecommendationSchema } from '@/lib/schemas'
 import { z } from 'zod'
 
@@ -237,7 +237,7 @@ Return exactly this JSON format with a "recommendations" array:
 Provide up to 10 recommendations focused specifically on ${categoryDef.description} for ${characterName}.`
 
   try {
-    const response = await llm(prompt, 'gpt-4o', true)
+    const response = await adminLlm(prompt, 'gpt-4o', true)
     const parsed = JSON.parse(response)
     const result = z.array(AttributeRecommendationSchema).safeParse(parsed.recommendations)
     return result.success ? result.data.slice(0, 10) : []

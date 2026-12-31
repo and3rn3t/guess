@@ -3,14 +3,14 @@ import { findDuplicateCandidates } from './dataCleanup'
 import type { Character } from '@/lib/types'
 
 // Mock LLM and prompts so LLM-backed functions stay offline
-vi.mock('@/lib/llm', () => ({ llm: vi.fn() }))
+vi.mock('@/lib/llm', () => ({ adminLlm: vi.fn() }))
 vi.mock('@/lib/prompts', () => ({
   dataCleanup_v1: vi.fn().mockReturnValue({ system: 'sys', user: 'usr' }),
   sanitizeForPrompt: (s: string) => s,
 }))
 
-import { llm } from '@/lib/llm'
-const mockLlm = vi.mocked(llm)
+import { adminLlm } from '@/lib/llm'
+const mockLlm = vi.mocked(adminLlm)
 
 beforeEach(() => {
   vi.clearAllMocks()

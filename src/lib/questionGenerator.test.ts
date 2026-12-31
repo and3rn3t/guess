@@ -6,7 +6,8 @@ import {
 import type { Character, Question } from "./types";
 
 vi.mock("./llm", () => ({
-  llm: vi.fn(),
+  adminLlm: vi.fn(),
+  llmWithMeta: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -119,15 +120,15 @@ describe("getQuestionGenerationInsight – edge cases", () => {
 
 describe("analyzeAndGenerateQuestions – LLM path", () => {
   it("generates questions via LLM for uncovered discriminating attributes", async () => {
-    const { llm } = await import("./llm");
-    vi.mocked(llm).mockResolvedValueOnce(
-      JSON.stringify({
+    const { llmWithMeta } = await import("./llm");
+    vi.mocked(llmWithMeta).mockResolvedValueOnce({
+      content: JSON.stringify({
         questions: [
           { attribute: "canFly", text: "Can this character fly?" },
           { attribute: "hasMagic", text: "Does this character use magic?" },
         ],
-      })
-    );
+      }),
+    });
 
     const result = await analyzeAndGenerateQuestions(CHARS, EXISTING_QUESTIONS);
     expect(result.newQuestions).toHaveLength(2);
@@ -137,8 +138,8 @@ describe("analyzeAndGenerateQuestions – LLM path", () => {
   });
 
   it("returns empty on LLM error", async () => {
-    const { llm } = await import("./llm");
-    vi.mocked(llm).mockRejectedValueOnce(new Error("LLM unavailable"));
+    const { llmWithMeta } = await import("./llm");
+    vi.mocked(llmWithMeta).mockRejectedValueOnce(new Error("LLM unavailable"));
 
     const result = await analyzeAndGenerateQuestions(CHARS, EXISTING_QUESTIONS);
     expect(result.newQuestions).toHaveLength(0);
@@ -146,8 +147,8 @@ describe("analyzeAndGenerateQuestions – LLM path", () => {
   });
 
   it("returns empty on invalid LLM JSON response", async () => {
-    const { llm } = await import("./llm");
-    vi.mocked(llm).mockResolvedValueOnce("not valid json");
+    const { llmWithMeta } = await import("./llm");
+    vi.mocked(llmWithMeta).mockResolvedValueOnce({ content: "not valid json" });
 
     const result = await analyzeAndGenerateQuestions(CHARS, EXISTING_QUESTIONS);
     expect(result.newQuestions).toHaveLength(0);

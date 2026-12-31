@@ -10,7 +10,6 @@ import { Progress } from '@/components/ui/progress'
 import type { Character, Answer, CharacterCategory, Question } from '@/lib/types'
 import { CATEGORY_LABELS } from '@/lib/types'
 import { llmWithMeta, LlmError } from '@/lib/llm'
-import { attributeAutoFill_v1 } from '@/lib/prompts'
 import { submitCharacter } from '@/lib/sync'
 import { toast } from 'sonner'
 
@@ -112,8 +111,13 @@ export function TeachingMode({ answers, existingCharacters, onAddCharacter: _onA
     const missingAttributes = allAttributes.filter(attr => !(attr in gameplayAttributes))
 
     try {
-      const { system, user } = attributeAutoFill_v1(characterName.trim(), category, gameplayAttributes, missingAttributes)
-      const result = await llmWithMeta({ prompt: user, model: 'gpt-4o-mini', jsonMode: true, systemPrompt: system })
+      const result = await llmWithMeta({
+        task: 'fillAttributes',
+        character: characterName.trim(),
+        category,
+        known: gameplayAttributes,
+        missing: missingAttributes,
+      })
       const parsed = JSON.parse(result.content) as { attributes: Record<string, boolean | null> }
       const llmAttributes = parsed.attributes ?? {}
 

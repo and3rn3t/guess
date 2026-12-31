@@ -12,6 +12,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **The game runs on Cloudflare Workers instead of Cloudflare Pages** — Cloudflare's newer command line tool, `cf`, deploys only Workers. [worker/](worker) serves the built app and routes to the API files in `functions/`, which stay where they are. Settings moved from `wrangler.toml` to [worker/cloudflare.config.ts](worker/cloudflare.config.ts). The data scripts keep `wrangler` for running SQL files. See [ARCHITECTURE.md, Deployment](ARCHITECTURE.md#deployment).
 
+### Changed
+
+- **Tighter limits on the AI texts** — the game now asks the server for one of six tasks ([src/lib/llm-tasks.ts](src/lib/llm-tasks.ts)), and the server writes the prompt, picks the model and caps the length. Calls are counted per network and per day by a Durable Object ([functions/api/_ai_limits.ts](functions/api/_ai_limits.ts)). When a limit is reached, the game plays on without those texts. The admin tools use `/api/admin/llm`.
+
 ### Fixed
 
 - **/about and /credits open their pages** — a redirect rule sent both to the home page. The rules in `public/_redirects` aren't needed, so the file is gone.

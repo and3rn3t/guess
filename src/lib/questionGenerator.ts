@@ -1,5 +1,5 @@
 import type { Character, Question } from './types'
-import { llm } from './llm'
+import { adminLlm, llmWithMeta } from './llm'
 import { GeneratedQuestionSchema } from './schemas'
 import { z } from 'zod'
 
@@ -50,39 +50,15 @@ export async function analyzeAndGenerateQuestions(
 
   const questionsToGenerate = goodAttributes.slice(0, 5)
 
-  const attributeList = questionsToGenerate
-    .map(
-      (attr) =>
-        `- ${attr.attribute} (${Math.round(attr.distribution * 100)}% of characters have this trait)`
-    )
-    .join('\n')
-
-  const prompt = `You are a question generator for a character guessing game like Akinator.
-
-Given the following attribute names from characters that users have taught me, generate natural, clear yes/no questions that would help identify these characters.
-
-Attributes to create questions for:
-${attributeList}
-
-Requirements:
-1. Each question should be clear and answerable with yes, no, maybe, or unknown
-2. Questions should feel natural and conversational
-3. Questions should avoid technical jargon
-4. Questions should be specific enough to be useful for discrimination
-
-Return a JSON object with a "questions" property containing an array of objects with "attribute" and "text" fields.
-
-Example format:
-{
-  "questions": [
-    {"attribute": "hasWings", "text": "Does this character have wings?"},
-    {"attribute": "livesInWater", "text": "Does this character live in water?"}
-  ]
-}`
-
   try {
-    const response = await llm(prompt, 'gpt-4o-mini', true)
-    const parsed = JSON.parse(response)
+    const { content } = await llmWithMeta({
+      task: 'writeQuestions',
+      attributes: questionsToGenerate.map(({ attribute, distribution }) => ({
+        attribute,
+        percent: Math.round(distribution * 100),
+      })),
+    })
+    const parsed = JSON.parse(content)
 
     const questionsResult = z.array(GeneratedQuestionSchema).safeParse(parsed.questions)
     if (!questionsResult.success) {
@@ -229,7 +205,7 @@ Quality criteria:
 - Difficulty should match how obvious the correct answer is`
 
   try {
-    const response = await llm(prompt, 'gpt-4o-mini', true)
+    const response = await adminLlm(prompt, 'gpt-4o-mini', true)
     const parsed = JSON.parse(response)
 
     const questionsResult = z.array(GeneratedQuestionWithMetadataSchema).safeParse(parsed.questions)
