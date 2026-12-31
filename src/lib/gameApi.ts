@@ -184,15 +184,17 @@ export function rejectGuess(
     .then((raw) => RejectGuessResponseSchema.parse(raw));
 }
 
-export function submitResult(
+/** Reports the end of a game. `dailyRecorded` says that it was a game of the daily challenge. */
+export async function submitResult(
   sessionId: string,
   correct: boolean,
-): Promise<Response> {
-  return httpClient.request(GAME_API_ENDPOINTS.result, {
+): Promise<{ dailyRecorded?: boolean }> {
+  const response = await httpClient.request(GAME_API_ENDPOINTS.result, {
     method: "POST",
     headers: JSON_CONTENT_TYPE,
     body: JSON.stringify({ sessionId, correct }),
   });
+  return response.ok ? response.json() : {};
 }
 
 export function resumeGame(sessionId: string): Promise<ResumeResponse | null> {
@@ -268,17 +270,6 @@ interface DailyLeaderboardResponse {
 
 export function fetchDailyChallengeStatus(): Promise<DailyChallengeStatus> {
   return httpClient.getJson<DailyChallengeStatus>(GAME_API_ENDPOINTS.daily);
-}
-
-export function recordDailyChallengeResult(
-  won: boolean,
-  questionsAsked: number,
-): Promise<{ ok: boolean; date: string; characterId: string }> {
-  return httpClient.postJson<{
-    ok: boolean;
-    date: string;
-    characterId: string;
-  }>(GAME_API_ENDPOINTS.daily, { won, questionsAsked });
 }
 
 export function fetchDailyLeaderboard(

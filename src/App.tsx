@@ -9,7 +9,6 @@ import { useAdaptiveDifficulty } from "@/hooks/useAdaptiveDifficulty";
 import { useAppLifecycleEffects } from "@/hooks/useAppLifecycleEffects";
 import { useDailyStreak } from "@/hooks/useDailyStreak";
 import { useDailyChallenge } from "@/hooks/useDailyChallenge";
-import { useDailyChallengeGameFlow } from "@/hooks/useDailyChallengeGameFlow";
 import { useEliminationTracker } from "@/hooks/useEliminationTracker";
 import { useGameActions } from "@/hooks/useGameActions";
 import { useGameContextValue } from "@/hooks/useGameContextValue";
@@ -118,6 +117,13 @@ function App() {
   );
   const [challenge, setChallenge] = useState<SharePayload | null>(null);
   const {
+    status: dailyChallenge,
+    leaderboard: dailyLeaderboard,
+    loading: dailyLoading,
+    error: dailyError,
+    refresh: refreshDailyChallenge,
+  } = useDailyChallenge();
+  const {
     serverRemaining,
     serverTotal,
     serverReadiness,
@@ -131,7 +137,7 @@ function App() {
     lastError: serverLastError,
     clearLastError: clearServerError,
     retryLastAction: retryServerAction,
-  } = useServerGame(dispatch);
+  } = useServerGame(dispatch, refreshDailyChallenge);
   const { muted, toggle: toggleMute } = useSound();
   const [showQuitDialog, setShowQuitDialog] = useState(false);
   const syncStatus = useSyncStatus();
@@ -160,23 +166,6 @@ function App() {
 
   // ========== PWA: INSTALL PROMPT ==========
   const { canInstall, promptInstall } = useInstallPrompt();
-  const {
-    status: dailyChallenge,
-    leaderboard: dailyLeaderboard,
-    loading: dailyLoading,
-    error: dailyError,
-    refresh: refreshDailyChallenge,
-    recordCompletion: recordDailyCompletion,
-  } = useDailyChallenge();
-  const {
-    activateDailyChallenge,
-    clearActiveDailyChallenge,
-    onGameCompleted,
-  } =
-    useDailyChallengeGameFlow({
-      dailyChallenge,
-      recordDailyCompletion,
-    });
 
   // ========== PWA: SW UPDATE NOTIFICATION ==========
   const { updateAvailable, reload: reloadForUpdate } = useSWUpdate();
@@ -218,19 +207,12 @@ function App() {
     answers,
     setCharacters,
     setQuestions,
-    onGameCompleted,
   });
 
   const startDailyChallenge = useCallback(async () => {
     if (!dailyChallenge?.characterId) return;
-    activateDailyChallenge(dailyChallenge.date);
     await startGameWithCharacter(dailyChallenge.characterId);
-  }, [dailyChallenge, activateDailyChallenge, startGameWithCharacter]);
-
-  const startStandardGame = useCallback(async () => {
-    clearActiveDailyChallenge();
-    await startGame();
-  }, [clearActiveDailyChallenge, startGame]);
+  }, [dailyChallenge, startGameWithCharacter]);
 
   useAppLifecycleEffects({
     gamePhase,
@@ -246,7 +228,7 @@ function App() {
     showQuitDialog,
     setShowQuitDialog,
     dispatch,
-    startGame: startStandardGame,
+    startGame: startGame,
   });
 
   let gameOverAnnouncement = "";
@@ -299,7 +281,7 @@ function App() {
     refreshDailyChallenge,
     showOnboarding,
     setShowOnboarding,
-    startGame: startStandardGame,
+    startGame: startGame,
     startDailyChallenge,
     handleAnswer,
     handleSkip,

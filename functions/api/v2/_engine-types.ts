@@ -86,6 +86,10 @@ export interface GameSession {
   /** Owner userId — stamped on second storeSession call in start.ts once known.
    *  Absent on sessions created before this field was added (legacy). */
   userId?: string;
+  /** Set when this is a game of the daily challenge. */
+  daily?: { date: string; characterId: string };
+  /** The character of the last guess made. */
+  lastGuessId?: string;
 }
 
 // ── Server-specific constants ─────────────────────────────────────────────────

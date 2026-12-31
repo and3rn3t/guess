@@ -1,4 +1,5 @@
-import { d1First, d1Query, type Env } from '../../_helpers'
+import { d1First, d1Query, d1Run, type Env } from '../../_helpers'
+import type { GameSession } from '../_engine-types'
 
 export interface DailyCharacter {
   id: string
@@ -56,6 +57,36 @@ export async function getDailyCompletion(
     if (message.includes('no such table: daily_results')) return null
     throw error
   }
+}
+
+/** Today's daily challenge, when `characterId` is its character. */
+export async function findDaily(db: D1Database, characterId: string): Promise<GameSession['daily']> {
+  const date = getUtcDateKey()
+  const today = await pickDailyCharacter(db, date)
+  return today?.id === characterId ? { date, characterId } : undefined
+}
+
+/**
+ * Records a finished game of the daily challenge, from what the server saw. The player says whether
+ * the guess was right, and it only counts when the daily character was the last guess. The first
+ * game of a day stays. Returns whether this was a daily game.
+ */
+export async function recordDailyResult(
+  db: D1Database,
+  session: GameSession,
+  userId: string,
+  correct: boolean,
+): Promise<boolean> {
+  if (!session.daily) return false
+  const { date, characterId } = session.daily
+  const won = correct && session.lastGuessId === characterId
+  await d1Run(
+    db,
+    `INSERT OR IGNORE INTO daily_results (date, user_id, character_id, won, questions_asked, completed_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+    [date, userId, characterId, won ? 1 : 0, session.answers.length, Date.now()],
+  )
+  return true
 }
 
 export function toUserLabel(userId: string): string {

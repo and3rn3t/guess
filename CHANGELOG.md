@@ -18,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **The server records daily results** — the leaderboard used to take the score the app sent. Now the server records it from the game it ran ([_shared.ts](functions/api/v2/daily/_shared.ts)). Daily games you give up, and those in the phone app, count too.
 - **A reveal teaches the right character** — after a lost game, the name you type can fit several characters. The game now shows up to five to pick from and stores nothing until you do, where it used to take the first one it found. If saving fails, it says so. See [reveal.ts](functions/api/v2/game/reveal.ts).
 - **"Update available" shows once, and only for an update** — the notice came back on every render, so copies piled up, and it greeted first-time visitors too. [useSWUpdate.ts](src/hooks/useSWUpdate.ts) now hands out one reload function, and [sw.js](public/sw.js) stays quiet on a first visit.
 - **Cloudflare's human check works for returning visitors** — [sw.js](public/sw.js) (the service worker, a script the browser keeps to handle the site's requests) refetched other sites' files under rules that block them. It now leaves them to the browser. That also brings back the title font for returning visitors.

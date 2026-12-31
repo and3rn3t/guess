@@ -49,6 +49,7 @@ export async function finalizeGuessAndSave(input: {
 
   input.session.currentQuestion = null;
   input.session.guessCount += 1;
+  input.session.lastGuessId = input.guess.id;
   await saveSessionState(input.db, input.session);
 
   return buildGuessResponse({

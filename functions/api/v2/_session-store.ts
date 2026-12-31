@@ -29,6 +29,8 @@ interface LeanSession {
   variant?: "control" | "experiment";
   selector?: "greedy" | "mcts";
   userId?: string;
+  daily?: GameSession["daily"];
+  lastGuessId?: string;
 }
 
 interface GamePool {
@@ -75,6 +77,8 @@ export async function storeSession(
     variant: session.variant,
     selector: session.selector,
     userId: session.userId,
+    daily: session.daily,
+    lastGuessId: session.lastGuessId,
   };
   const expiresAt = Math.floor(Date.now() / 1000) + SESSION_TTL;
   await db
@@ -128,6 +132,8 @@ export async function loadSession(
     variant: data.variant,
     selector: data.selector,
     userId: data.userId,
+    daily: data.daily,
+    lastGuessId: data.lastGuessId,
   };
 }
 
@@ -165,6 +171,8 @@ export async function saveSessionState(
     variant: session.variant,
     selector: session.selector,
     userId: session.userId,
+    daily: session.daily,
+    lastGuessId: session.lastGuessId,
   };
   await db
     .prepare(

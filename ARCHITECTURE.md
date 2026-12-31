@@ -336,7 +336,7 @@ Legacy v1 API endpoints (`/api/characters`, `/api/questions`, `/api/corrections`
 
 - `daily_results` (D1, migration `0044_daily_results.sql`) stores one row per `(date, user_id)` with `won`, `questions_asked`, and `completed_at`
 - `GET /api/v2/daily` returns date + deterministic daily character id + caller completion state
-- `POST /api/v2/daily` writes completion idempotently (first write wins)
+- A game started about the day's character is marked as a daily game. `POST /api/v2/game/result` records it from the server's own session: the number of answers, and a win only when the last guess was that character. The first game of a day stays
 - `GET /api/v2/daily/leaderboard` returns top-20 rows ordered by `won DESC, questions_asked ASC, completed_at ASC`
 
 ### R2
@@ -511,7 +511,6 @@ The legacy KV-backed endpoints (`/api/characters`, `/api/questions`, `/api/corre
 | `/api/v2/attributes` | GET | Attribute definitions + coverage % |
 | `/api/v2/stats` | GET | Database overview (counts, categories) |
 | `/api/v2/daily` | GET | Today's challenge character + user completion status |
-| `/api/v2/daily` | POST | Record daily challenge completion (idempotent) |
 
 ### v2 Game Engine
 

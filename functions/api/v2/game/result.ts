@@ -13,6 +13,7 @@ import {
   withSetCookie,
 } from "../../_helpers";
 import { ResultRequestSchema } from "../../_schemas";
+import { recordDailyResult } from "../daily/_shared";
 import { computeAhaMoment } from "../../admin/_aha";
 import { buildStepsJson, detectCatastrophicFailure } from "../../admin/_triage";
 import { deleteSession, getBestGuess, loadSession, verifySessionOwner } from "../_game-engine";
@@ -170,6 +171,14 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       }
     }
 
+    // Before the answer goes out, because the app then reloads the leaderboard
+    const dailyRecorded = await recordDailyResult(db, session, userId, correct).catch((err: unknown) => {
+      context.waitUntil(
+        logError(context.env, "result", "error", "daily result not recorded", err, { requestId }),
+      );
+      return false;
+    });
+
     // Clean up session from D1
     await deleteSession(db, sessionId);
 
@@ -190,6 +199,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       withSetCookie(
         jsonResponse({
           success: true,
+          dailyRecorded,
           summary: {
             won: correct,
             difficulty: session.difficulty,
