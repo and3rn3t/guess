@@ -56,6 +56,7 @@ describe('router', () => {
   it('answers only the exact address', async () => {
     expect(await answer('GET', '//api/items')).toBeNull()
     expect(await answer('GET', '/api//items')).toBeNull()
+    expect(await answer('GET', '/API/items')).toBeNull()
     expect(await answer('GET', '/api/%69tems')).toBeNull()
   })
 })
