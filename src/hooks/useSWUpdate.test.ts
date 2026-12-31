@@ -49,6 +49,14 @@ describe('useSWUpdate', () => {
     expect(result.current.updateAvailable).toBe(true)
   })
 
+  it('hands out the same reload function on every render', () => {
+    setupServiceWorkerMock()
+    const { result, rerender } = renderHook(() => useSWUpdate())
+    const first = result.current.reload
+    rerender()
+    expect(result.current.reload).toBe(first)
+  })
+
   it('ignores unrelated service worker messages', () => {
     const { swMock } = setupServiceWorkerMock()
     const { result } = renderHook(() => useSWUpdate())

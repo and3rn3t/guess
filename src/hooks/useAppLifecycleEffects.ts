@@ -48,6 +48,8 @@ export function useAppLifecycleEffects(options: UseAppLifecycleEffectsOptions) {
   useEffect(() => {
     if (!updateAvailable) return;
     toast("Update available", {
+      // One id, so a repeat replaces the notice instead of stacking another on top
+      id: "app-update",
       description: "A new version of Andernator is ready.",
       action: { label: "Reload", onClick: reloadForUpdate },
       duration: Infinity,

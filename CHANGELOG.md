@@ -14,6 +14,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **"Update available" shows once, and only for an update** — the notice came back on every render, so copies piled up, and it greeted first-time visitors too. [useSWUpdate.ts](src/hooks/useSWUpdate.ts) now hands out one reload function, and [sw.js](public/sw.js) stays quiet on a first visit.
+- **Cloudflare's human check works for returning visitors** — [sw.js](public/sw.js) (the service worker, a script the browser keeps to handle the site's requests) refetched other sites' files under rules that block them. It now leaves them to the browser. That also brings back the title font for returning visitors.
+- **The title font loads on guess.andernet.dev** — Cloudflare serves that font from the site's own address since the move to Workers, which the Content-Security-Policy (the list of places a page may load from) in [_headers](public/_headers) didn't allow.
 - **/about and /credits open their pages** — a redirect rule sent both to the home page. The rules in `public/_redirects` aren't needed, so the file is gone.
 - **Admin password check** — the check in [functions/_admin_paths.ts](functions/_admin_paths.ts) now matches admin addresses the same way Cloudflare does.
 - **Security updates for indirect packages** — `ws`, `js-yaml`, `nanoid`, `metro` (which no longer needs `image-size`) and `typescript-eslint` are at versions without known high-severity alerts. `nanoid` needs an override in [pnpm-workspace.yaml](pnpm-workspace.yaml), as `estimo` pins it.
