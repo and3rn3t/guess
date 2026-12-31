@@ -311,7 +311,7 @@ Current bindings, declared for both environments in [worker/cloudflare.config.ts
 | `LLM_COSTS` | Analytics Engine | `llm_costs` | `llm_costs_preview` | Per-request LLM cost telemetry (I.2) |
 | `WORKER_TAIL` | Analytics Engine | `worker_tail` | `worker_tail_preview` | Worker observability rows (I.4) |
 | `AI` | Workers AI | shared | shared | Question dedup embeddings (B.4) |
-| `AI_LIMITER` | Durable Object | `RateLimiter` in `guess-site` | `RateLimiter` in `guess-site-preview` | Counts the AI calls of visitors (`functions/api/_ai_limits.ts`). Without it, those calls stop. |
+| `AI_LIMITER` | Durable Object | `RateLimiter` in `guess-site` | `RateLimiter` in `guess-site-preview` | Counts visitors' AI calls (`functions/api/_ai_limits.ts`) and reveals (`functions/api/v2/game/reveal.ts`). Without it, those calls stop. |
 | `RATE_LIMITER` | Durable Object | (not bound) | (not bound) | Per-IP rate limiting (`functions/_rate-limiter-do.ts`). Requests pass unlimited while it isn't bound. |
 
 KV bindings (`GUESS_KV`, `GUESS_ASSETS`) were removed in v1.7 — see [KV (Removed)](#kv-removed). The Tail Worker isn't connected: see [tail-worker/cloudflare.config.ts](tail-worker/cloudflare.config.ts).
@@ -523,7 +523,7 @@ The legacy KV-backed endpoints (`/api/characters`, `/api/questions`, `/api/corre
 | `/api/v2/game/reject-guess` | POST | Player rejects guess → continue asking questions |
 | `/api/v2/game/resume` | GET | Restore interrupted session |
 | `/api/v2/game/result` | POST | Record outcome + stats |
-| `/api/v2/game/reveal` | POST | User-disclosed answer on loss → backfill null attributes, queue corrections |
+| `/api/v2/game/reveal` | POST | User-disclosed answer on loss → backfill null attributes. Returns `candidates` and stores nothing while several characters could be meant |
 
 ### Guess Analytics
 

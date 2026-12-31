@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RateLimiter } from '../_rate-limiter-do'
-import { DAILY_FOR_EVERYONE, HOURLY_PER_NETWORK, networkOf, refuseAiCall as refuse } from './_ai_limits'
+import { DAILY_FOR_EVERYONE, HOURLY_PER_NETWORK, refuseAiCall as refuse } from './_ai_limits'
+import { networkOf } from './_network_limits'
 import type { Env } from './_helpers'
 
 /** The real limiter, with its storage in memory. */

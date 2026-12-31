@@ -211,12 +211,21 @@ export function resumeGame(sessionId: string): Promise<ResumeResponse | null> {
     );
 }
 
+export interface RevealCandidate {
+  id: string;
+  name: string;
+  category: string;
+  imageUrl: string | null;
+}
+
 export interface RevealResponse {
   found: boolean;
   characterId?: string | null;
   characterName?: string | null;
   attributesFilled?: number;
   discrepancies?: number;
+  /** Characters the name can mean. When there are any, nothing was stored yet. */
+  candidates?: RevealCandidate[];
 }
 
 export interface FeedbackResponse {
@@ -226,11 +235,14 @@ export interface FeedbackResponse {
 export function revealCharacter(
   characterName: string,
   answers: Array<{ questionId: string; value: string }>,
+  /** The candidate the player picked, or null for "none of these". */
+  characterId?: string | null,
 ): Promise<RevealResponse> {
   return httpClient
     .postJson<unknown>(GAME_API_ENDPOINTS.reveal, {
       characterName,
       answers,
+      characterId,
     })
     .then((raw) => RevealResponseSchema.parse(raw));
 }

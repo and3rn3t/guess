@@ -5234,6 +5234,8 @@ export interface operations {
             content: {
                 "application/json": {
                     characterName: string;
+                    /** @description The candidate the player picked, or null for none of them. Leave it out on the first call. */
+                    characterId?: string | null;
                     answers: {
                         questionId: string;
                         value: string;
@@ -5254,6 +5256,13 @@ export interface operations {
                         characterName: string | null;
                         attributesFilled: number;
                         discrepancies: number;
+                        /** @description Characters the name can mean. When there are any, nothing was stored: call again with characterId. */
+                        candidates: {
+                            id: string;
+                            name: string;
+                            category: string;
+                            imageUrl: string | null;
+                        }[];
                     };
                 };
             };

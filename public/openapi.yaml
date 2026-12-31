@@ -10424,6 +10424,37 @@
                     },
                     "discrepancies": {
                       "type": "number"
+                    },
+                    "candidates": {
+                      "type": "array",
+                      "description": "Characters the name can mean. When there are any, nothing was stored: call again with characterId.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string"
+                          },
+                          "imageUrl": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "category",
+                          "imageUrl"
+                        ],
+                        "additionalProperties": false
+                      }
                     }
                   },
                   "required": [
@@ -10431,7 +10462,8 @@
                     "characterId",
                     "characterName",
                     "attributesFilled",
-                    "discrepancies"
+                    "discrepancies",
+                    "candidates"
                   ],
                   "additionalProperties": false
                 }
@@ -10455,6 +10487,13 @@
                   "characterName": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "characterId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The candidate the player picked, or null for none of them. Leave it out on the first call."
                   },
                   "answers": {
                     "type": "array",

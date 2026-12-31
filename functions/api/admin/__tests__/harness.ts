@@ -279,6 +279,7 @@ export interface InvokeOptions {
   method?: string
   url?: string
   body?: unknown
+  headers?: Record<string, string>
   params?: Record<string, string>
   env: Record<string, unknown>
 }
@@ -305,10 +306,10 @@ export async function invokeHandler<T = unknown>(
 ): Promise<InvokeResult<T>> {
   const method = opts.method ?? 'POST'
   const url = opts.url ?? 'https://example.com/api/admin/test'
-  const init: RequestInit = { method }
+  const init: RequestInit = { method, headers: opts.headers }
   if (opts.body !== undefined) {
     init.body = typeof opts.body === 'string' ? opts.body : JSON.stringify(opts.body)
-    init.headers = { 'Content-Type': 'application/json' }
+    init.headers = { 'Content-Type': 'application/json', ...opts.headers }
   }
   const request = new Request(url, init)
   const response = await handler({
