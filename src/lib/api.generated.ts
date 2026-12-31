@@ -1188,8 +1188,7 @@ export interface paths {
         /** Get current user daily challenge status */
         get: operations["get-v2-daily"];
         put?: never;
-        /** Record daily challenge completion result */
-        post: operations["post-v2-daily"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4831,39 +4830,6 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
-    "post-v2-daily": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    won: boolean;
-                    questionsAsked: number;
-                };
-            };
-        };
-        responses: {
-            /** @description Success response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                        date: string;
-                        characterId: string;
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            500: components["responses"]["InternalError"];
-        };
-    };
     "get-v2-daily-leaderboard": {
         parameters: {
             query?: never;
@@ -5156,6 +5122,8 @@ export interface operations {
                 content: {
                     "application/json": {
                         success: boolean;
+                        /** @description This was a game of the daily challenge, and its result is on the leaderboard. */
+                        dailyRecorded: boolean;
                         summary: {
                             won: boolean;
                             difficulty: string;

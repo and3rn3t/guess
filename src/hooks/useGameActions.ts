@@ -53,7 +53,6 @@ export interface UseGameActionsOptions {
   answers: Answer[];
   setCharacters: Dispatch<SetStateAction<Character[]>>;
   setQuestions: Dispatch<SetStateAction<Question[]>>;
-  onGameCompleted?: (won: boolean, questionsAsked: number) => void | Promise<void>;
 }
 
 export function useGameActions(options: UseGameActionsOptions) {
@@ -81,7 +80,6 @@ export function useGameActions(options: UseGameActionsOptions) {
     answers,
     setCharacters,
     setQuestions,
-    onGameCompleted,
   } = options;
 
   const startGame = useCallback(async () => {
@@ -115,7 +113,6 @@ export function useGameActions(options: UseGameActionsOptions) {
     toast.success("🎉 I got it right!");
     postServerResult(true);
     refreshStats();
-    void onGameCompleted?.(true, gameSteps.length);
   }, [
     updateBest,
     gameSteps.length,
@@ -125,7 +122,6 @@ export function useGameActions(options: UseGameActionsOptions) {
     guessCount,
     postServerResult,
     refreshStats,
-    onGameCompleted,
   ]);
 
   const handleIncorrectGuess = useCallback(() => {
@@ -138,8 +134,7 @@ export function useGameActions(options: UseGameActionsOptions) {
     toast.error("I'll learn from this and do better next time!");
     postServerResult(false);
     refreshStats();
-    void onGameCompleted?.(false, gameSteps.length);
-  }, [dispatch, difficulty, gameSteps.length, guessCount, postServerResult, refreshStats, onGameCompleted]);
+  }, [dispatch, difficulty, gameSteps.length, guessCount, postServerResult, refreshStats]);
 
   const handleRejectGuess = useCallback(() => {
     if (!finalGuess) return;

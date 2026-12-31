@@ -105,16 +105,6 @@ const METHODS_ORDER: HttpMethod[] = [
   "head",
 ];
 
-const DAILY_RESULT_REQUEST_SCHEMA: Record<string, unknown> = {
-  type: "object",
-  properties: {
-    won: { type: "boolean" },
-    questionsAsked: { type: "integer", minimum: 1 },
-  },
-  required: ["won", "questionsAsked"],
-  additionalProperties: false,
-};
-
 const GENERIC_OBJECT_SCHEMA: Record<string, unknown> = {
   type: "object",
   additionalProperties: true,
@@ -268,6 +258,10 @@ const RESULT_RESPONSE_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
     success: { type: "boolean" },
+    dailyRecorded: {
+      type: "boolean",
+      description: "This was a game of the daily challenge, and its result is on the leaderboard.",
+    },
     summary: {
       type: "object",
       properties: {
@@ -289,7 +283,7 @@ const RESULT_RESPONSE_SCHEMA: Record<string, unknown> = {
       additionalProperties: false,
     },
   },
-  required: ["success", "summary"],
+  required: ["success", "dailyRecorded", "summary"],
   additionalProperties: false,
 };
 
@@ -340,17 +334,6 @@ const DAILY_GET_RESPONSE_SCHEMA: Record<string, unknown> = {
     },
   },
   required: ["date", "characterId", "completed", "result", "revealedCharacter"],
-  additionalProperties: false,
-};
-
-const DAILY_POST_RESPONSE_SCHEMA: Record<string, unknown> = {
-  type: "object",
-  properties: {
-    ok: { type: "boolean" },
-    date: { type: "string" },
-    characterId: { type: "string" },
-  },
-  required: ["ok", "date", "characterId"],
   additionalProperties: false,
 };
 
@@ -4068,11 +4051,6 @@ const OPERATION_METADATA: Record<string, OperationMetadata> = {
       },
     },
     responseSchema: EVENTS_BATCH_RESPONSE_SCHEMA,
-  },
-  "post /api/v2/daily": {
-    summary: "Record daily challenge completion result",
-    requestSchema: DAILY_RESULT_REQUEST_SCHEMA,
-    responseSchema: DAILY_POST_RESPONSE_SCHEMA,
   },
   "get /api/v2/daily": {
     summary: "Get current user daily challenge status",

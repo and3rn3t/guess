@@ -51,7 +51,10 @@ const analytics = () => import("@/lib/analytics");
  * server API calls.  Receives the shared game-state `dispatch` so
  * the main reducer stays the single source of truth.
  */
-export function useServerGame(dispatch: React.Dispatch<GameAction>) {
+export function useServerGame(
+  dispatch: React.Dispatch<GameAction>,
+  onDailyRecorded?: () => void,
+) {
   const [serverSessionId, setServerSessionId] = useState<string | null>(null);
   const [lastCompletedSessionId, setLastCompletedSessionId] = useState<string | null>(null);
   const [serverRemaining, setServerRemaining] = useState(0);
@@ -247,11 +250,14 @@ export function useServerGame(dispatch: React.Dispatch<GameAction>) {
       runWhenIdle(() => {
         submitResult(sessionId, correct)
           .catch(() => submitResult(sessionId, correct))
+          .then(({ dailyRecorded }) => {
+            if (dailyRecorded) onDailyRecorded?.();
+          })
           .catch(() => {});
       });
       persistSessionId(null);
     },
-    [serverSessionId, persistSessionId],
+    [serverSessionId, persistSessionId, onDailyRecorded],
   );
 
   const submitPostGameFeedback = useCallback(

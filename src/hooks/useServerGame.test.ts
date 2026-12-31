@@ -284,6 +284,25 @@ describe("useServerGame", () => {
         expect.objectContaining({ method: "POST" }),
       );
     });
+
+    it.each([true, false])("reloads the daily challenge only after a daily game (%s)", async (dailyRecorded) => {
+      server.use(
+        http.post(GAME_API_ENDPOINTS.start, () => HttpResponse.json(buildStartResponse())),
+        http.post(GAME_API_ENDPOINTS.result, () => HttpResponse.json({ success: true, dailyRecorded })),
+      );
+      const onDailyRecorded = vi.fn();
+      const { result } = renderHook(() => useServerGame(dispatch, onDailyRecorded));
+      await act(async () => {
+        await result.current.startServerGame([], "medium");
+      });
+
+      await act(async () => {
+        result.current.postServerResult(true);
+        await new Promise((r) => setTimeout(r, 50));
+      });
+
+      expect(onDailyRecorded).toHaveBeenCalledTimes(dailyRecorded ? 1 : 0);
+    });
   });
 
   describe("submitPostGameFeedback", () => {

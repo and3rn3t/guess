@@ -832,8 +832,7 @@
       "filePath": "functions/api/v2/daily/index.ts",
       "routePath": "/api/v2/daily",
       "methods": [
-        "get",
-        "post"
+        "get"
       ],
       "domain": "public",
       "tags": [

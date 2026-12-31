@@ -21,7 +21,6 @@ Contract sources:
 - `POST /api/v2/game/reveal`: reveal user character after loss and backfill.
 - `POST /api/v2/game/feedback`: submit post-game feedback.
 - `GET /api/v2/daily`: fetch daily status.
-- `POST /api/v2/daily`: record daily completion.
 - `GET /api/v2/daily/leaderboard`: fetch daily leaderboard entries.
 
 ## Request and Response Reference
@@ -169,23 +168,13 @@ Success response:
 
 - `success: boolean`
 
-### Daily Status and Completion
+### Daily Status
 
-Routes:
+Route:
 
 - `GET /api/v2/daily`
-- `POST /api/v2/daily`
 
-POST request:
-
-- `won: boolean`
-- `questionsAsked: number`
-
-POST success response:
-
-- `ok: boolean`
-- `date: string`
-- `characterId: string`
+Start the game with the day's `characterId`. The server then records the result itself when the game ends, and says so with `dailyRecorded` in the answer of `POST /api/v2/game/result`.
 
 ### Daily Leaderboard
 

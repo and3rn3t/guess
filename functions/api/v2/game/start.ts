@@ -41,6 +41,7 @@ import {
   loadQuestionsWithRetirementFallback,
   parseTrivia,
 } from "./_start_helpers";
+import { findDaily } from "../daily/_shared";
 
 // ── POST /api/v2/game/start ──────────────────────────────────
 // Creates a game session, selects character pool from D1, returns first question
@@ -195,6 +196,12 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
 
     const reasoning = generateReasoning(firstQuestion, serverChars, []);
 
+    // A game about today's character is a game of the daily challenge
+    const daily =
+      pinnedCharId && charIds.includes(pinnedCharId)
+        ? await findDaily(db, pinnedCharId)
+        : undefined;
+
     // Create session
     const sessionId = crypto.randomUUID();
     const session: GameSession = {
@@ -213,6 +220,7 @@ export const onRequestPost: PagesFunction<Env> = async (context) => {
       guessCount: 0,
       postRejectCooldown: 0,
       persona,
+      daily,
     };
 
     // Parallelize all three independent async ops before responding:

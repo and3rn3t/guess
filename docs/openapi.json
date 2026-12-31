@@ -9343,73 +9343,6 @@
             "$ref": "#/components/responses/InternalError"
           }
         }
-      },
-      "post": {
-        "operationId": "post-v2-daily",
-        "summary": "Record daily challenge completion result",
-        "tags": [
-          "v2",
-          "daily"
-        ],
-        "responses": {
-          "200": {
-            "description": "Success response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "date": {
-                      "type": "string"
-                    },
-                    "characterId": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "date",
-                    "characterId"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "won": {
-                    "type": "boolean"
-                  },
-                  "questionsAsked": {
-                    "type": "integer",
-                    "minimum": 1
-                  }
-                },
-                "required": [
-                  "won",
-                  "questionsAsked"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        }
       }
     },
     "/api/v2/daily/leaderboard": {
@@ -10155,6 +10088,10 @@
                     "success": {
                       "type": "boolean"
                     },
+                    "dailyRecorded": {
+                      "type": "boolean",
+                      "description": "This was a game of the daily challenge, and its result is on the leaderboard."
+                    },
                     "summary": {
                       "type": "object",
                       "properties": {
@@ -10190,6 +10127,7 @@
                   },
                   "required": [
                     "success",
+                    "dailyRecorded",
                     "summary"
                   ],
                   "additionalProperties": false
