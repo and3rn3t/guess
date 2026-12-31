@@ -119,6 +119,12 @@ describe('SE.2 — admin RBAC coverage audit', () => {
     expect(isAdminPath('/api/admin/characters/abc')).toBe(true)
   })
 
+  it('isAdminPath predicate: letter case makes no difference', () => {
+    expect(isAdminPath('/Admin')).toBe(true)
+    expect(isAdminPath('/API/admin/characters')).toBe(true)
+    expect(isAdminPath('/api/ADMIN/characters')).toBe(true)
+  })
+
   it('isAdminPath predicate: negative cases', () => {
     expect(isAdminPath('/')).toBe(false)
     expect(isAdminPath('/api/v2/game/start')).toBe(false)
