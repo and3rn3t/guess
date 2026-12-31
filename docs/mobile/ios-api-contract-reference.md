@@ -142,6 +142,7 @@ Request:
 
 - `characterName: string`
 - `answers: Array<{ questionId: string; value: string }>`
+- `characterId?: string | null` (the candidate the player picked, or null for none of them; leave it out on the first call)
 
 Success response fields:
 
@@ -150,6 +151,7 @@ Success response fields:
 - `characterName?: string | null`
 - `attributesFilled?: number`
 - `discrepancies?: number`
+- `candidates: Array<{ id: string; name: string; category: string; imageUrl: string | null }>` (when there are any, nothing was stored: ask the player, then call again with `characterId`)
 
 ### Submit Feedback
 

@@ -162,12 +162,20 @@ export const ResumeResponseSchema = z.object({
     .optional(),
 })
 
+const RevealCandidateSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  category: z.string(),
+  imageUrl: z.string().nullable(),
+})
+
 export const RevealResponseSchema = z.object({
   found: z.boolean(),
   characterId: z.string().nullable().optional(),
   characterName: z.string().nullable().optional(),
   attributesFilled: z.number().optional(),
   discrepancies: z.number().optional(),
+  candidates: z.array(RevealCandidateSchema).optional(),
 })
 
 export const FeedbackResponseSchema = z.object({

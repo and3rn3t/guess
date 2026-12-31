@@ -81,7 +81,7 @@ export default defineConfig(({ mode, isPreview }) => {
         // Cloudflare, so locally it is left out: `pnpm cf:dev` then needs no login and costs nothing.
         ...(mode === 'development' ? {} : { AI: bindings.ai() }),
         ...AUTOMATION,
-        // Counts the AI calls of visitors (functions/api/_ai_limits.ts), which stop without it. A pull
+        // Counts visitors' AI calls (functions/api/_ai_limits.ts) and reveals, which stop without it. A pull
         // request's own copy has no OpenAI key, and would count in the preview site's object.
         ...(isPreview
           ? {}

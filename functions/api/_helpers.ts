@@ -12,7 +12,7 @@ export interface Env {
   COOKIE_SECRET?: string
   /** Durable Object for atomic per-user rate limiting (BI.5) */
   RATE_LIMITER?: DurableObjectNamespace
-  /** The same Durable Object, for the AI calls of visitors (functions/api/_ai_limits.ts) */
+  /** The same Durable Object, for visitors' AI calls (_ai_limits.ts) and reveals (v2/game/reveal.ts) */
   AI_LIMITER?: DurableObjectNamespace
   /** Workers Analytics Engine dataset for LLM cost telemetry (I.2). */
   LLM_COSTS?: AnalyticsEngineDataset

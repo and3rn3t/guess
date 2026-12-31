@@ -50,6 +50,13 @@ export const ResultRequestSchema = z.object({
   actualCharacterId: z.string().optional(),
 })
 
+export const RevealRequestSchema = z.object({
+  characterName: z.string().min(1),
+  answers: z.array(z.object({ questionId: z.string().max(100), value: AnswerValueSchema })).max(100),
+  /** The candidate the player picked, or null for "none of these". */
+  characterId: z.string().min(1).nullable().optional(),
+})
+
 export const ResumeRequestSchema = z.object({
   sessionId: UuidSchema,
 })

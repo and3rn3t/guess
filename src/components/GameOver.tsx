@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { ConfettiBurst } from "@/components/ConfettiBurst";
 import { EvidenceLog } from "@/components/GameOver/EvidenceLog";
 import { GameOverFeedback } from "@/components/GameOver/GameOverFeedback";
-import { GameOverReveal, type RevealResult } from "@/components/GameOver/GameOverReveal";
+import { GameOverReveal } from "@/components/GameOver/GameOverReveal";
+import type { RevealResponse } from "@/lib/gameApi";
 import { llmStream, LlmError } from "@/lib/llm";
 import { buildShareEmoji } from "@/lib/sharing";
 import type { AnswerValue, Character, Persona } from "@/lib/types";
@@ -38,7 +39,7 @@ interface GameOverProps {
   onShare?: () => void;
   onCopyLink?: () => void;
   answeredQuestions?: Array<{ question: string; answer: AnswerValue; eliminated?: number }>;
-  onReveal?: (characterName: string) => Promise<RevealResult>;
+  onReveal?: (characterName: string, characterId?: string | null) => Promise<RevealResponse>;
   onSubmitFeedback?: (rating: number, feedbackText?: string) => Promise<void>;
   surrendered?: boolean;
   persona?: Persona;

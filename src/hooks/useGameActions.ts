@@ -234,16 +234,15 @@ export function useGameActions(options: UseGameActionsOptions) {
     }
   }, [getSharePayload]);
 
-  const handleReveal = useCallback(async (characterName: string) => {
-    try {
-      return await revealCharacter(
+  const handleReveal = useCallback(
+    (characterName: string, characterId?: string | null) =>
+      revealCharacter(
         characterName,
         answers.map((a) => ({ questionId: a.questionId, value: a.value })),
-      );
-    } catch {
-      return { found: false };
-    }
-  }, [answers]);
+        characterId,
+      ),
+    [answers],
+  );
 
   const handleAddCharacter = useCallback((character: Character) => {
     setCharacters((prev) => [...prev, character]);

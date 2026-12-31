@@ -18,13 +18,8 @@ import type {
   Persona,
   Question,
 } from "@/lib/types";
+import type { RevealResponse } from "@/lib/gameApi";
 import { createContext, useContext, type Dispatch, type RefObject } from "react";
-
-export interface RevealResult {
-  found: boolean;
-  characterName?: string | null;
-  attributesFilled?: number;
-}
 
 export interface GameContextValue {
   // Game state
@@ -96,7 +91,7 @@ export interface GameContextValue {
   retryServerAction: () => void;
   handleShare: () => void | Promise<void>;
   handleCopyLink: () => void | Promise<void>;
-  handleReveal: (name: string) => Promise<RevealResult>;
+  handleReveal: (name: string, characterId?: string | null) => Promise<RevealResponse>;
   handleSubmitFeedback: (rating: number, feedbackText?: string) => Promise<void>;
   handleAddCharacter: (c: Character) => void;
   handleAddQuestions: (q: Question[]) => void;

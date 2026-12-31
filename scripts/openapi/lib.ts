@@ -613,6 +613,11 @@ const REVEAL_REQUEST_SCHEMA: Record<string, unknown> = {
   type: "object",
   properties: {
     characterName: { type: "string", minLength: 1 },
+    characterId: {
+      type: ["string", "null"],
+      description:
+        "The candidate the player picked, or null for none of them. Leave it out on the first call.",
+    },
     answers: {
       type: "array",
       items: {
@@ -638,6 +643,22 @@ const REVEAL_RESPONSE_SCHEMA: Record<string, unknown> = {
     characterName: { type: ["string", "null"] },
     attributesFilled: { type: "number" },
     discrepancies: { type: "number" },
+    candidates: {
+      type: "array",
+      description:
+        "Characters the name can mean. When there are any, nothing was stored: call again with characterId.",
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string" },
+          name: { type: "string" },
+          category: { type: "string" },
+          imageUrl: { type: ["string", "null"] },
+        },
+        required: ["id", "name", "category", "imageUrl"],
+        additionalProperties: false,
+      },
+    },
   },
   required: [
     "found",
@@ -645,6 +666,7 @@ const REVEAL_RESPONSE_SCHEMA: Record<string, unknown> = {
     "characterName",
     "attributesFilled",
     "discrepancies",
+    "candidates",
   ],
   additionalProperties: false,
 };
