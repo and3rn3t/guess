@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { LlmError } from './llm'
+import type { JsonTask, StreamTask } from './llm-tasks'
 
 // We test llmWithMeta, llm, and llmStream by mocking global fetch.
 // The module reads from localStorage for user ID, so we mock that too.
@@ -33,6 +34,9 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+const TASK: JsonTask = { task: 'readAnswer', text: 'sure', question: 'Is this character human?', attribute: 'isHuman' }
+const STREAM_TASK: StreamTask = { task: 'selfMatch', character: 'Link', score: 0.8, answers: [] }
+
 describe('LlmError', () => {
   it('has correct properties', () => {
     const err = new LlmError('Rate limited', 'RATE_LIMIT', 429, true)
@@ -50,16 +54,17 @@ describe('LlmError', () => {
   })
 })
 
-describe('llm (simple wrapper)', () => {
+describe('adminLlm', () => {
   it('returns content string on success', async () => {
     mockFetch.mockResolvedValueOnce(new Response('Hello World', {
       status: 200,
       headers: { 'Content-Type': 'text/plain' },
     }))
 
-    const { llm } = await import('./llm')
-    const result = await llm('test prompt', 'gpt-4o')
+    const { adminLlm } = await import('./llm')
+    const result = await adminLlm('test prompt', 'gpt-4o')
     expect(result).toBe('Hello World')
+    expect(mockFetch.mock.calls[0][0]).toBe('/api/admin/llm')
   })
 })
 
@@ -74,7 +79,7 @@ describe('llmWithMeta', () => {
     }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.content).toBe('Response text')
     expect(result.usage).toEqual({ prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 })
     expect(result.cached).toBe(true)
@@ -84,7 +89,7 @@ describe('llmWithMeta', () => {
     mockFetch.mockResolvedValueOnce(new Response('ok', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    await llmWithMeta({ prompt: 'test prompt', model: 'gpt-4o-mini', jsonMode: true, systemPrompt: 'Be helpful' })
+    await llmWithMeta(TASK)
 
     expect(mockFetch).toHaveBeenCalledOnce()
     const [url, init] = mockFetch.mock.calls[0]
@@ -94,11 +99,7 @@ describe('llmWithMeta', () => {
     expect(headers.get('Content-Type')).toBe('application/json')
     expect(headers.get('X-User-Id')).toBeTruthy()
 
-    const body = JSON.parse(init.body)
-    expect(body.prompt).toBe('test prompt')
-    expect(body.model).toBe('gpt-4o-mini')
-    expect(body.jsonMode).toBe(true)
-    expect(body.systemPrompt).toBe('Be helpful')
+    expect(JSON.parse(init.body)).toEqual(TASK)
   })
 
   it('retries on 429 status', async () => {
@@ -107,7 +108,7 @@ describe('llmWithMeta', () => {
       .mockResolvedValueOnce(new Response('Success', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.content).toBe('Success')
     expect(mockFetch).toHaveBeenCalledTimes(2)
   })
@@ -118,7 +119,7 @@ describe('llmWithMeta', () => {
       .mockResolvedValueOnce(new Response('OK', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.content).toBe('OK')
   })
 
@@ -128,7 +129,7 @@ describe('llmWithMeta', () => {
       .mockResolvedValueOnce(new Response('OK', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.content).toBe('OK')
   })
 
@@ -139,7 +140,7 @@ describe('llmWithMeta', () => {
       .mockResolvedValueOnce(new Response('', { status: 429 }))
 
     const { llmWithMeta } = await import('./llm')
-    await expect(llmWithMeta({ prompt: 'test', model: 'gpt-4o' })).rejects.toThrow()
+    await expect(llmWithMeta(TASK)).rejects.toThrow()
   })
 
   it('does not retry non-retryable status codes', async () => {
@@ -149,7 +150,7 @@ describe('llmWithMeta', () => {
     ))
 
     const { llmWithMeta } = await import('./llm')
-    await expect(llmWithMeta({ prompt: 'test', model: 'gpt-4o' })).rejects.toThrow()
+    await expect(llmWithMeta(TASK)).rejects.toThrow()
     expect(mockFetch).toHaveBeenCalledOnce()
   })
 
@@ -160,7 +161,15 @@ describe('llmWithMeta', () => {
     ))
 
     const { llmWithMeta } = await import('./llm')
-    await expect(llmWithMeta({ prompt: 'test', model: 'gpt-4o' })).rejects.toThrow()
+    await expect(llmWithMeta(TASK)).rejects.toThrow()
+    expect(mockFetch).toHaveBeenCalledOnce()
+  })
+
+  it('does not retry when a limit of the game itself is reached', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ error: 'later', code: 'LIMIT_REACHED' }), { status: 429 }))
+
+    const { llmWithMeta } = await import('./llm')
+    await expect(llmWithMeta(TASK)).rejects.toThrow('later')
     expect(mockFetch).toHaveBeenCalledOnce()
   })
 
@@ -168,7 +177,7 @@ describe('llmWithMeta', () => {
     mockFetch.mockResolvedValueOnce(new Response('OK', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.usage).toBeUndefined()
     expect(result.cached).toBe(false)
   })
@@ -180,7 +189,7 @@ describe('llmWithMeta', () => {
     }))
 
     const { llmWithMeta } = await import('./llm')
-    const result = await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    const result = await llmWithMeta(TASK)
     expect(result.usage).toBeUndefined()
   })
 
@@ -188,7 +197,7 @@ describe('llmWithMeta', () => {
     mockFetch.mockResolvedValueOnce(new Response('OK', { status: 200 }))
 
     const { llmWithMeta } = await import('./llm')
-    await llmWithMeta({ prompt: 'test', model: 'gpt-4o' })
+    await llmWithMeta(TASK)
 
     const userId = new Headers(mockFetch.mock.calls[0][1].headers).get('X-User-Id')
     expect(userId).toBeTruthy()
@@ -214,7 +223,7 @@ describe('llmStream', () => {
 
     const { llmStream } = await import('./llm')
     const tokens: string[] = []
-    for await (const token of llmStream({ prompt: 'test', model: 'gpt-4o' })) {
+    for await (const token of llmStream(STREAM_TASK)) {
       tokens.push(token)
     }
     expect(tokens).toEqual(['Hello', ' World'])
@@ -228,7 +237,7 @@ describe('llmStream', () => {
 
     const { llmStream } = await import('./llm')
     await expect(async () => {
-      for await (const _ of llmStream({ prompt: 'test', model: 'gpt-4o' })) {
+      for await (const _ of llmStream(STREAM_TASK)) {
         // consume
       }
     }).rejects.toThrow()
@@ -239,7 +248,7 @@ describe('llmStream', () => {
 
     const { llmStream } = await import('./llm')
     await expect(async () => {
-      for await (const _ of llmStream({ prompt: 'test', model: 'gpt-4o' })) {
+      for await (const _ of llmStream(STREAM_TASK)) {
         // consume
       }
     }).rejects.toThrow()
@@ -264,7 +273,7 @@ describe('llmStream', () => {
 
     const { llmStream } = await import('./llm')
     const tokens: string[] = []
-    for await (const token of llmStream({ prompt: 'test', model: 'gpt-4o' })) {
+    for await (const token of llmStream(STREAM_TASK)) {
       tokens.push(token)
     }
     expect(tokens).toEqual(['valid'])

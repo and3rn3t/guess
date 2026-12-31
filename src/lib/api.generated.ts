@@ -611,6 +611,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send any prompt to the AI */
+        post: operations["post-admin-llm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/matrix": {
         parameters: {
             query?: never;
@@ -1101,7 +1118,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Proxy non-streaming LLM completions */
+        /** Do an AI task that answers with JSON */
         post: operations["post-llm"];
         delete?: never;
         options?: never;
@@ -1118,7 +1135,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Proxy streaming LLM completions */
+        /** Do an AI task that answers word by word */
         post: operations["post-llm-stream"];
         delete?: never;
         options?: never;
@@ -3238,6 +3255,39 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    "post-admin-llm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    prompt: string;
+                    /** @enum {string} */
+                    model: "gpt-4o" | "gpt-4o-mini";
+                    jsonMode?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Success response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        text?: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            500: components["responses"]["InternalError"];
+        };
+    };
     "get-admin-matrix": {
         parameters: {
             query?: never;
@@ -4522,14 +4572,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    prompt: string;
                     /** @enum {string} */
-                    model: "gpt-4o" | "gpt-4o-mini";
-                    jsonMode?: boolean;
-                    jsonSchema?: {
-                        [key: string]: unknown;
+                    task: "readAnswer";
+                    text: string;
+                    question: string;
+                    attribute: string;
+                } | {
+                    /** @enum {string} */
+                    task: "fillAttributes";
+                    character: string;
+                    /** @enum {string} */
+                    category: "video-games" | "movies" | "anime" | "comics" | "books" | "cartoons" | "tv-shows" | "pop-culture";
+                    known: {
+                        [key: string]: boolean | null;
                     };
-                    systemPrompt?: string;
+                    missing: string[];
+                } | {
+                    /** @enum {string} */
+                    task: "writeQuestions";
+                    attributes: {
+                        attribute: string;
+                        percent: number;
+                    }[];
                 };
             };
         };
@@ -4559,10 +4623,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    prompt: string;
                     /** @enum {string} */
-                    model: "gpt-4o" | "gpt-4o-mini";
-                    systemPrompt?: string;
+                    task: "clueReaction";
+                    question: string;
+                    /** @enum {string} */
+                    answer: "yes" | "no" | "maybe" | "unknown";
+                    suspect: string;
+                    probability: number;
+                    remaining: number;
+                } | {
+                    /** @enum {string} */
+                    task: "closingStory";
+                    character: string;
+                    won: boolean;
+                    answers: {
+                        question: string;
+                        /** @enum {string} */
+                        answer: "yes" | "no" | "maybe" | "unknown";
+                    }[];
+                    remaining: number;
+                    /** @enum {string} */
+                    persona?: "sherlock" | "watson" | "poirot";
+                } | {
+                    /** @enum {string} */
+                    task: "selfMatch";
+                    character: string;
+                    score: number;
+                    answers: {
+                        question: string;
+                        /** @enum {string} */
+                        answer: "yes" | "no" | "maybe" | "unknown";
+                    }[];
+                    /** @enum {string} */
+                    persona?: "sherlock" | "watson" | "poirot";
                 };
             };
         };

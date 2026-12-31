@@ -5,9 +5,8 @@ import { EvidenceLog } from "@/components/GameOver/EvidenceLog";
 import { GameOverFeedback } from "@/components/GameOver/GameOverFeedback";
 import { GameOverReveal, type RevealResult } from "@/components/GameOver/GameOverReveal";
 import { llmStream, LlmError } from "@/lib/llm";
-import { narrativeExplanation_v1 } from "@/lib/prompts";
 import { buildShareEmoji } from "@/lib/sharing";
-import type { Character, Persona } from "@/lib/types";
+import type { AnswerValue, Character, Persona } from "@/lib/types";
 import {
   ArrowClockwise,
   ChartBar,
@@ -38,7 +37,7 @@ interface GameOverProps {
   onViewStats?: () => void;
   onShare?: () => void;
   onCopyLink?: () => void;
-  answeredQuestions?: Array<{ question: string; answer: string; eliminated?: number }>;
+  answeredQuestions?: Array<{ question: string; answer: AnswerValue; eliminated?: number }>;
   onReveal?: (characterName: string) => Promise<RevealResult>;
   onSubmitFeedback?: (rating: number, feedbackText?: string) => Promise<void>;
   surrendered?: boolean;
@@ -109,23 +108,17 @@ export function GameOver({
   useEffect(() => {
     if (!character) return;
 
-    const qaList = answeredQuestions || [];
-    const { system, user } = narrativeExplanation_v1(
-      character.name,
-      won,
-      qaList,
-      remainingCharacters || 0,
-      persona,
-    );
-
     setIsStreaming(true);
     let text = "";
     const run = async () => {
       try {
         for await (const token of llmStream({
-          prompt: user,
-          model: "gpt-4o-mini",
-          systemPrompt: system,
+          task: "closingStory",
+          character: character.name,
+          won,
+          answers: (answeredQuestions ?? []).map(({ question, answer }) => ({ question, answer })),
+          remaining: remainingCharacters ?? 0,
+          persona,
         })) {
           text += token;
           setNarrative(text);

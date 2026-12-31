@@ -1,5 +1,5 @@
 import type { Persona } from '@guess/game-engine'
-import { getDifficultyPersona, sanitizeForPrompt, type PromptPair } from './core'
+import { INJECTION_GUARD, getDifficultyPersona, sanitizeForPrompt, type PromptPair } from './core'
 
 // ---------------------------------------------------------------------------
 // Question Generation
@@ -21,6 +21,40 @@ And these sample characters: [${safeNames}]
 Generate 10 new yes/no questions that would help distinguish between characters. Each question should target a unique attribute not in the existing list.
 
 Return JSON: { "questions": [{ "text": "Is this character...?", "attribute": "camelCaseAttributeName" }] }`,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Questions for attributes that players taught (Question Pool Manager)
+// ---------------------------------------------------------------------------
+
+export function attributeQuestions_v1(attributes: Array<{ attribute: string; percent: number }>): PromptPair {
+  const attributeList = attributes
+    .map((a) => `- ${a.attribute} (${a.percent}% of characters have this trait)`)
+    .join('\n')
+
+  return {
+    system: `You are a question generator for a character guessing game like Akinator.\n\n${INJECTION_GUARD}`,
+    user: `Given the following attribute names from characters that users have taught me, generate natural, clear yes/no questions that would help identify these characters.
+
+Attributes to create questions for:
+${attributeList}
+
+Requirements:
+1. Each question should be clear and answerable with yes, no, maybe, or unknown
+2. Questions should feel natural and conversational
+3. Questions should avoid technical jargon
+4. Questions should be specific enough to be useful for discrimination
+
+Return a JSON object with a "questions" property containing an array of objects with "attribute" and "text" fields.
+
+Example format:
+{
+  "questions": [
+    {"attribute": "hasWings", "text": "Does this character have wings?"},
+    {"attribute": "livesInWater", "text": "Does this character live in water?"}
+  ]
+}`,
   }
 }
 

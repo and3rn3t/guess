@@ -3,6 +3,9 @@
 import { onRequest as middleware } from '../functions/_middleware'
 import { createRouter, type Context, type FunctionModule, type Handler } from './router'
 
+// cloudflare.config.ts declares it under this name
+export { RateLimiter } from '../functions/_rate-limiter-do'
+
 interface Env {
   /** The built app's files. */
   ASSETS: Fetcher

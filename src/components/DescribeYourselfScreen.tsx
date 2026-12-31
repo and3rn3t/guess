@@ -1,5 +1,5 @@
 import { llmStream, LlmError } from "@/lib/llm";
-import { reformulateForSelf, selfMatchNarrative_v1 } from "@/lib/prompts";
+import { reformulateForSelf } from "@/lib/prompts";
 import type { Character, Persona, Question } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ArrowRight, CheckCircle, XCircle, Minus } from "@phosphor-icons/react";
@@ -82,24 +82,18 @@ export function DescribeYourselfScreen({
   useEffect(() => {
     if (phase !== "matching" || !topMatch) return;
 
-    const { system, user } = selfMatchNarrative_v1(
-      topMatch.character.name,
-      topMatch.score,
-      selfAnswers.map((a) => ({ question: a.question, answer: a.answer })),
-      persona,
-    );
-
     let accumulated = "";
     const controller = new AbortController();
 
     const run = async () => {
       try {
         for await (const token of llmStream({
-          prompt: user,
-          model: "gpt-4o-mini",
-          systemPrompt: system,
-          signal: controller.signal,
-        })) {
+          task: "selfMatch",
+          character: topMatch.character.name,
+          score: topMatch.score,
+          answers: selfAnswers.map((a) => ({ question: a.question, answer: a.answer })),
+          persona,
+        }, controller.signal)) {
           accumulated += token;
           setNarrative(accumulated);
         }

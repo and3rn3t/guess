@@ -33,10 +33,6 @@ vi.mock('@/lib/llm', () => ({
   LlmError: class LlmError extends Error {},
 }))
 
-vi.mock('@/lib/prompts', () => ({
-  conversationalParse_v1: vi.fn().mockReturnValue({ system: 'sys', user: 'usr' }),
-}))
-
 vi.mock('sonner', () => ({
   toast: vi.fn(),
 }))

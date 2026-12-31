@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, exports } from 'cf/config'
 
 /**
  * How Cloudflare runs the game: the built app, and the API in ../functions. Read by `cf`,
@@ -46,9 +46,10 @@ const PREVIEW = {
 
 export default defineConfig(({ mode, isPreview }) => {
   const production = mode === 'production'
+  const name = production ? 'guess-site' : 'guess-site-preview'
   return {
     worker: {
-      name: production ? 'guess-site' : 'guess-site-preview',
+      name,
       compatibilityDate: '2026-04-01',
       entrypoint: './index.ts',
       // A deploy points these at the Worker, taking them over from whatever held them before.
@@ -72,6 +73,7 @@ export default defineConfig(({ mode, isPreview }) => {
         // Worker sees them all, as Pages did
         runWorkerFirst: true,
       },
+      exports: { RateLimiter: exports.durableObject({ storage: 'sqlite' }) },
       env: {
         ASSETS: bindings.assets(),
         GUESS_IMAGES: bindings.r2({ name: 'guess-images' }),
@@ -79,6 +81,11 @@ export default defineConfig(({ mode, isPreview }) => {
         // Cloudflare, so locally it is left out: `pnpm cf:dev` then needs no login and costs nothing.
         ...(mode === 'development' ? {} : { AI: bindings.ai() }),
         ...AUTOMATION,
+        // Counts the AI calls of visitors (functions/api/_ai_limits.ts), which stop without it. A pull
+        // request's own copy has no OpenAI key, and would count in the preview site's object.
+        ...(isPreview
+          ? {}
+          : { AI_LIMITER: bindings.durableObject({ worker: name, exportName: 'RateLimiter' }) }),
         ...(production ? PRODUCTION : PREVIEW),
         // A deploy stops while one of these is missing on the Worker, so the game can't lose them.
         // A pull request's own copy has none: its pages work, but it can't start a game.

@@ -169,22 +169,19 @@ function PlayingScreenBase({
     setIsStreamingComment(true);
 
     const lastStep = gameSteps[gameSteps.length - 1];
-    const topName = reasoning.topCandidates?.[0]?.name ?? 'unknown';
-    const topProb = reasoning.topCandidates?.[0]?.probability ?? 0;
-
-    const prompt = `The player just answered "${lastStep?.answer}" to: "${lastStep?.questionText}". \
-Top suspect is now ${topName} at ${topProb}%. ${reasoning.remaining} characters remain. \
-In 1-2 sentences, react in character to this answer and what it reveals. Be concise and specific.`;
+    const suspect = reasoning.topCandidates?.[0];
 
     const run = async () => {
       let text = '';
       try {
         for await (const token of llmStream({
-          prompt,
-          model: 'gpt-4o-mini',
-          systemPrompt: 'You are a sharp detective assistant. React briefly to each clue.',
-          signal: controller.signal,
-        })) {
+          task: 'clueReaction',
+          question: lastStep.questionText,
+          answer: lastStep.answer,
+          suspect: suspect?.name ?? 'unknown',
+          probability: suspect?.probability ?? 0,
+          remaining: reasoning.remaining,
+        }, controller.signal)) {
           text += token;
           setStreamComment(text);
         }

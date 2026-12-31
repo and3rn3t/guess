@@ -1,15 +1,17 @@
 /// <reference types="@cloudflare/workers-types" />
 
+interface Usage {
+  /** Which stretch of time the count belongs to. */
+  period: number
+  count: number
+}
+
 /**
- * RateLimiter Durable Object
+ * RateLimiter Durable Object: counts requests, one object for each thing that is limited.
  *
- * Provides atomic, consistent per-user rate limiting.
- * Unlike KV-based rate limiting (which has eventual consistency and TOCTOU races),
- * this DO uses the single-threaded JavaScript execution guarantee of Durable Objects
- * to atomically read, check, and increment the counter in one tick.
+ * A Durable Object handles one request at a time, so reading, checking and adding is one step.
  *
- * One DO instance is created per (action, userId) key pair.
- * Requests: POST / with query param ?max=N
+ * Requests: POST /?max=N&window=SECONDS (an hour when left out)
  */
 export class RateLimiter {
   private readonly state: DurableObjectState;
@@ -19,25 +21,24 @@ export class RateLimiter {
   }
 
   async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
-    const maxPerHour = parseInt(url.searchParams.get("max") ?? "60", 10);
+    const { searchParams } = new URL(request.url);
+    const max = parseInt(searchParams.get("max") ?? "60", 10);
+    const windowMs = parseInt(searchParams.get("window") ?? "3600", 10) * 1000;
 
-    // Current hour bucket (UTC)
-    const hour = Math.floor(Date.now() / 3_600_000);
-    const key = `count:${hour}`;
+    const now = Date.now();
+    const period = Math.floor(now / windowMs);
+    const retryAfter = Math.ceil(((period + 1) * windowMs - now) / 1000);
 
-    // Atomic read + increment inside the same microtask
-    const current: number = (await this.state.storage.get<number>(key)) ?? 0;
+    const stored = await this.state.storage.get<Usage>("usage");
+    const count = stored?.period === period ? stored.count : 0;
 
-    if (current >= maxPerHour) {
-      return Response.json({ allowed: false, remaining: 0 });
+    if (count >= max) {
+      return Response.json({ allowed: false, remaining: 0, retryAfter });
     }
 
-    await this.state.storage.put(key, current + 1);
+    // One entry, written over in each period, so the storage never grows
+    await this.state.storage.put("usage", { period, count: count + 1 } satisfies Usage);
 
-    // Lazily clean up the bucket two hours prior to bound storage growth
-    await this.state.storage.delete(`count:${hour - 2}`);
-
-    return Response.json({ allowed: true, remaining: maxPerHour - current - 1 });
+    return Response.json({ allowed: true, remaining: max - count - 1, retryAfter });
   }
 }

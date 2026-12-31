@@ -5081,6 +5081,76 @@
         ]
       }
     },
+    "/api/admin/llm": {
+      "post": {
+        "operationId": "post-admin-llm",
+        "summary": "Send any prompt to the AI",
+        "tags": [
+          "admin",
+          "llm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        },
+        "security": [
+          {
+            "basicAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 50000
+                  },
+                  "model": {
+                    "type": "string",
+                    "enum": [
+                      "gpt-4o",
+                      "gpt-4o-mini"
+                    ]
+                  },
+                  "jsonMode": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "prompt",
+                  "model"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/matrix": {
       "get": {
         "operationId": "get-admin-matrix",
@@ -8482,7 +8552,7 @@
     "/api/llm": {
       "post": {
         "operationId": "post-llm",
-        "summary": "Proxy non-streaming LLM completions",
+        "summary": "Do an AI task that answers with JSON",
         "tags": [
           "llm"
         ],
@@ -8515,35 +8585,129 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "prompt": {
-                    "type": "string",
-                    "maxLength": 50000
-                  },
-                  "model": {
-                    "type": "string",
-                    "enum": [
-                      "gpt-4o",
-                      "gpt-4o-mini"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "readAnswer"
+                        ]
+                      },
+                      "text": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500
+                      },
+                      "question": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "attribute": {
+                        "type": "string",
+                        "pattern": "^[\\w-]{1,64}$"
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "text",
+                      "question",
+                      "attribute"
                     ]
                   },
-                  "jsonMode": {
-                    "type": "boolean"
-                  },
-                  "jsonSchema": {
+                  {
                     "type": "object",
-                    "additionalProperties": true
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "fillAttributes"
+                        ]
+                      },
+                      "character": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "category": {
+                        "type": "string",
+                        "enum": [
+                          "video-games",
+                          "movies",
+                          "anime",
+                          "comics",
+                          "books",
+                          "cartoons",
+                          "tv-shows",
+                          "pop-culture"
+                        ]
+                      },
+                      "known": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        }
+                      },
+                      "missing": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[\\w-]{1,64}$"
+                        }
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "character",
+                      "category",
+                      "known",
+                      "missing"
+                    ]
                   },
-                  "systemPrompt": {
-                    "type": "string"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "writeQuestions"
+                        ]
+                      },
+                      "attributes": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 5,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "attribute": {
+                              "type": "string",
+                              "pattern": "^[\\w-]{1,64}$"
+                            },
+                            "percent": {
+                              "type": "number",
+                              "minimum": 0,
+                              "maximum": 100
+                            }
+                          },
+                          "required": [
+                            "attribute",
+                            "percent"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "attributes"
+                    ]
                   }
-                },
-                "required": [
-                  "prompt",
-                  "model"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }
@@ -8553,7 +8717,7 @@
     "/api/llm-stream": {
       "post": {
         "operationId": "post-llm-stream",
-        "summary": "Proxy streaming LLM completions",
+        "summary": "Do an AI task that answers word by word",
         "tags": [
           "llm-stream"
         ],
@@ -8589,28 +8753,179 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object",
-                "properties": {
-                  "prompt": {
-                    "type": "string",
-                    "maxLength": 50000
-                  },
-                  "model": {
-                    "type": "string",
-                    "enum": [
-                      "gpt-4o",
-                      "gpt-4o-mini"
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "clueReaction"
+                        ]
+                      },
+                      "question": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "answer": {
+                        "type": "string",
+                        "enum": [
+                          "yes",
+                          "no",
+                          "maybe",
+                          "unknown"
+                        ]
+                      },
+                      "suspect": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "probability": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "remaining": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "question",
+                      "answer",
+                      "suspect",
+                      "probability",
+                      "remaining"
                     ]
                   },
-                  "systemPrompt": {
-                    "type": "string"
+                  {
+                    "type": "object",
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "closingStory"
+                        ]
+                      },
+                      "character": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "won": {
+                        "type": "boolean"
+                      },
+                      "answers": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "answer": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no",
+                                "maybe",
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "answer"
+                          ]
+                        }
+                      },
+                      "remaining": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "persona": {
+                        "type": "string",
+                        "enum": [
+                          "sherlock",
+                          "watson",
+                          "poirot"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "character",
+                      "won",
+                      "answers",
+                      "remaining"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "task": {
+                        "type": "string",
+                        "enum": [
+                          "selfMatch"
+                        ]
+                      },
+                      "character": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "score": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "answers": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "question": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "answer": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no",
+                                "maybe",
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "question",
+                            "answer"
+                          ]
+                        }
+                      },
+                      "persona": {
+                        "type": "string",
+                        "enum": [
+                          "sherlock",
+                          "watson",
+                          "poirot"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "task",
+                      "character",
+                      "score",
+                      "answers"
+                    ]
                   }
-                },
-                "required": [
-                  "prompt",
-                  "model"
-                ],
-                "additionalProperties": false
+                ]
               }
             }
           }

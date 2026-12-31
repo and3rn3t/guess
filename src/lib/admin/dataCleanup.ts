@@ -1,4 +1,4 @@
-import { llm } from '@/lib/llm'
+import { adminLlm } from '@/lib/llm'
 import { dataCleanup_v1, sanitizeForPrompt } from '@/lib/prompts'
 import type { Character, Question, CharacterCategory } from '@/lib/types'
 
@@ -73,7 +73,7 @@ export async function validateCharacterAttributes(
   )
 
   try {
-    const response = await llm(`${system}\n\n${user}\n\nCharacter attributes: ${JSON.stringify(character.attributes)}`, 'gpt-4o-mini', true)
+    const response = await adminLlm(`${system}\n\n${user}\n\nCharacter attributes: ${JSON.stringify(character.attributes)}`, 'gpt-4o-mini', true)
     const parsed = parseLlmJson<{
       issues: Array<{
         characterId: string
@@ -180,7 +180,7 @@ export async function findDuplicates(
         [{ name: a.name, id: a.id }, { name: b.name, id: b.id }],
         'duplicates'
       )
-      const response = await llm(`${system}\n\n${user}`, 'gpt-4o-mini', true)
+      const response = await adminLlm(`${system}\n\n${user}`, 'gpt-4o-mini', true)
       const parsed = parseLlmJson<{
         groups: Array<{ canonical: string; duplicates: string[] }>
       }>(response)
@@ -235,7 +235,7 @@ ${questionList}
 Return JSON: { "scores": [{ "questionId": "id", "clarity": 1-5, "power": 1-5, "grammar": 1-5, "rewrite": "optional improved text" }] }`
 
     try {
-      const response = await llm(prompt, 'gpt-4o-mini', true)
+      const response = await adminLlm(prompt, 'gpt-4o-mini', true)
       const parsed = parseLlmJson<{
         scores: Array<{
           questionId: string
@@ -284,7 +284,7 @@ export async function categorizeCharacter(
   )
 
   try {
-    const response = await llm(
+    const response = await adminLlm(
       `${system}\n\n${user}\n\nCharacter attributes: ${JSON.stringify(character.attributes)}`,
       'gpt-4o-mini',
       true

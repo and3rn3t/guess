@@ -29,14 +29,17 @@ All routed through the AI Gateway when `CLOUDFLARE_AI_GATEWAY` is set (it is, in
 
 | Endpoint | File | Model | JSON mode | App-side cache | Gateway cache TTL | Retry strategy |
 |---|---|---|---|---|---|---|
-| `POST /api/llm` | [functions/api/llm.ts](../functions/api/llm.ts) | `gpt-4o` / `gpt-4o-mini` (allow-list enforced) | Conditional (caller-supplied) | 24 h via `kv_cache` (D1) keyed on `sha256(prompt+model+jsonMode)` | **24 h** (AI.1, `cf-aig-cache-ttl`) | 3 attempts, 1 s + 3 s backoff, on 429/500/503 |
-| `POST /api/llm-stream` | [functions/api/llm-stream.ts](../functions/api/llm-stream.ts) | same allow-list | n/a (SSE) | None (streaming) | Inapplicable | None — surfaces upstream errors directly |
+| `POST /api/llm` | [functions/api/llm.ts](../functions/api/llm.ts) | `gpt-4o-mini` | Always | 24 h at the edge, keyed on the whole request | **24 h** (AI.1, `cf-aig-cache-ttl`) | 3 attempts, 1 s + 3 s backoff, on 429/500/503 |
+| `POST /api/llm-stream` | [functions/api/llm-stream.ts](../functions/api/llm-stream.ts) | `gpt-4o-mini` | n/a (SSE) | None (streaming) | Inapplicable | None — surfaces upstream errors directly |
+| `POST /api/admin/llm` | [functions/api/admin/llm.ts](../functions/api/admin/llm.ts) | `gpt-4o` / `gpt-4o-mini` | Caller's choice | as `/api/llm` | as `/api/llm` | as `/api/llm` |
 | `POST /api/v2/_llm-rephrase` | [functions/api/v2/_llm-rephrase.ts](../functions/api/v2/_llm-rephrase.ts) | `gpt-4o-mini` | **Yes (AI.4)** | None | None — AI.1 follow-on candidate | None |
 | `POST /api/admin/questions/[key]/score` | [functions/api/admin/questions/[key]/score.ts](../functions/api/admin/questions/[key]/score.ts) | `gpt-4o-mini` (admin) | Yes | None | None — AI.1 follow-on candidate | None |
 | `GET /api/admin/coverage-priority` | [functions/api/admin/coverage-priority.ts](../functions/api/admin/coverage-priority.ts) | `gpt-4o-mini` | Yes | 6 h via `d1CachePut` | **6 h** (AI.1, `cf-aig-cache-ttl`) | None |
 | `GET /api/admin/analytics/insights` | [functions/api/admin/analytics/insights.ts](../functions/api/admin/analytics/insights.ts) | `gpt-4o-mini` | Yes | 6 h via `d1CachePut` | **6 h** (AI.1, `cf-aig-cache-ttl`) | None |
 | `GET /api/admin/questions/duplicates/*` | [functions/api/admin/questions/duplicates/](../functions/api/admin/questions/duplicates/) | `@cf/baai/bge-base-en-v1.5` (Workers AI) | n/a | Embeddings persisted in `attribute_embeddings` (D1 BLOB) | n/a | None — degrades gracefully when `env.AI` missing |
 | `POST /api/v2/characters`, `POST /api/admin/proposed-attributes`, `POST /api/v2/game/feedback` (moderation gate) | [functions/api/_moderation.ts](../functions/api/_moderation.ts) | `@cf/meta/llama-guard-3-8b` (Workers AI) | n/a | None (LDNOOBW regex fast-path bypasses model entirely) | n/a | None — **fail-open** on missing binding or runtime error; all rejections persisted to `moderation_rejections` (migration 0049) for audit |
+
+**What visitors can ask for:** `/api/llm` and `/api/llm-stream` take the name of a task and its facts, and write the prompt themselves. The tasks, with the longest answer of each, are in [src/lib/llm-tasks.ts](../src/lib/llm-tasks.ts). The limits per network and per day are in [functions/api/_ai_limits.ts](../functions/api/_ai_limits.ts). The admin tools send prompts of their own to `/api/admin/llm`, behind the admin password.
 
 **Gateway-shared config**
 
@@ -50,7 +53,7 @@ All routed through the AI Gateway when `CLOUDFLARE_AI_GATEWAY` is set (it is, in
 
 | File | Surface | Model | Notes |
 |---|---|---|---|
-| [src/lib/llm.ts](../src/lib/llm.ts) | `llmWithMeta()` + `llmStream()` — generic LLM client used by gameplay + admin UI | passes through to `/api/llm` / `/api/llm-stream` | Has its own retry layer (`LLM_MAX_RETRIES`, `LLM_RETRYABLE_STATUSES` in `constants.ts`); should be reviewed in AI.2 alongside the server-side retry. |
+| [src/lib/llm.ts](../src/lib/llm.ts) | `llmWithMeta()` + `llmStream()` for the game, `adminLlm()` for the admin tools | chosen by the server; `adminLlm()` passes it through | Has its own retry layer (`LLM_MAX_RETRIES`, `LLM_RETRYABLE_STATUSES` in `constants.ts`); should be reviewed in AI.2 alongside the server-side retry. |
 | [src/components/DescribeYourselfScreen.tsx](../src/components/DescribeYourselfScreen.tsx) | Mobile "describe yourself" flow | `gpt-4o-mini` | Single non-streaming call. |
 
 ---

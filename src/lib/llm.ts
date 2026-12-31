@@ -1,19 +1,12 @@
 import { LLM_MAX_RETRIES, LLM_NON_RETRYABLE_CODES, LLM_RETRYABLE_STATUSES, LLM_RETRY_BASE_MS } from './constants'
 import { createHttpClient } from './http'
+import type { JsonTask, StreamTask } from './llm-tasks'
 import { getUserId } from './utils'
 
 const commonHeaders = (): Record<string, string> => ({
   'Content-Type': 'application/json',
   'X-User-Id': getUserId(),
 })
-
-export interface LlmOptions {
-  prompt: string
-  model: string
-  jsonMode?: boolean
-  systemPrompt?: string
-  signal?: AbortSignal
-}
 
 export interface LlmResult {
   content: string
@@ -86,26 +79,21 @@ const llmStreamClient = createHttpClient({
   parseError: parseErrorResponse,
 })
 
-/** Send a prompt to the LLM API and return the response text. */
-export async function llm(prompt: string, model: string, jsonMode?: boolean): Promise<string> {
-  const result = await llmWithMeta({ prompt, model, jsonMode })
-  return result.content
+/** Send any prompt, for the admin tools: the address asks for the admin password. */
+export async function adminLlm(prompt: string, model: string, jsonMode?: boolean): Promise<string> {
+  const { content } = await postForText('/api/admin/llm', { prompt, model, jsonMode })
+  return content
 }
 
-/** Send a prompt to the LLM API with automatic retry (up to 2×) on transient failures. Returns content, token usage, and cache status. */
-export async function llmWithMeta(options: LlmOptions): Promise<LlmResult> {
+/** Have the AI do a task, with automatic retry (up to 2×) on transient failures. Returns content, token usage, and cache status. */
+export async function llmWithMeta(task: JsonTask, signal?: AbortSignal): Promise<LlmResult> {
+  return postForText('/api/llm', task, signal)
+}
+
+async function postForText(url: string, body: unknown, signal?: AbortSignal): Promise<LlmResult> {
   let response: Response
   try {
-    response = await llmJsonClient.requestOrThrow('/api/llm', {
-      method: 'POST',
-      signal: options.signal,
-      body: JSON.stringify({
-        prompt: options.prompt,
-        model: options.model,
-        jsonMode: options.jsonMode,
-        systemPrompt: options.systemPrompt,
-      }),
-    })
+    response = await llmJsonClient.requestOrThrow(url, { method: 'POST', signal, body: JSON.stringify(body) })
   } catch (err) {
     wrapTransportError(err)
   }
@@ -145,18 +133,14 @@ function parseSSEToken(line: string): string | typeof SSE_DONE | null {
   return null
 }
 
-/** Stream LLM responses token by token via SSE */
-export async function* llmStream(options: Omit<LlmOptions, 'jsonMode'>): AsyncGenerator<string> {
+/** Have the AI do a task, and hand over its answer token by token via SSE */
+export async function* llmStream(task: StreamTask, signal?: AbortSignal): AsyncGenerator<string> {
   let response: Response
   try {
     response = await llmStreamClient.requestOrThrow('/api/llm-stream', {
       method: 'POST',
-      signal: options.signal,
-      body: JSON.stringify({
-        prompt: options.prompt,
-        model: options.model,
-        systemPrompt: options.systemPrompt,
-      }),
+      signal,
+      body: JSON.stringify(task),
     })
   } catch (err) {
     wrapTransportError(err)

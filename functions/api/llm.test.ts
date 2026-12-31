@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const {
-  checkRateLimitDOMock,
+  refuseAiCallMock,
   getCompletionsEndpointMock,
   getLlmHeadersMock,
   getOrCreateUserIdMock,
@@ -12,7 +12,7 @@ const {
   logErrorMock,
   recordLLMUsageMock,
 } = vi.hoisted(() => ({
-  checkRateLimitDOMock: vi.fn(),
+  refuseAiCallMock: vi.fn(),
   getCompletionsEndpointMock: vi.fn(),
   getLlmHeadersMock: vi.fn(),
   getOrCreateUserIdMock: vi.fn(),
@@ -24,8 +24,10 @@ const {
   recordLLMUsageMock: vi.fn(),
 }))
 
-vi.mock('./_helpers', () => ({
-  checkRateLimitDO: checkRateLimitDOMock,
+vi.mock('./_ai_limits', () => ({ refuseAiCall: refuseAiCallMock }))
+
+vi.mock('./_helpers', async (importOriginal) => ({
+  parseJsonBodyWithSchema: (await importOriginal<typeof import('./_helpers')>()).parseJsonBodyWithSchema,
   getCompletionsEndpoint: getCompletionsEndpointMock,
   getLlmHeaders: getLlmHeadersMock,
   getOrCreateUserId: getOrCreateUserIdMock,
@@ -41,6 +43,8 @@ vi.mock('./_llm_metrics', () => ({
 }))
 
 import { onRequestPost } from './llm'
+
+const TASK = { task: 'readAnswer', text: 'sure', question: 'Is this character human?', attribute: 'isHuman' }
 
 function makeContext(body: Record<string, unknown>) {
   return {
@@ -81,7 +85,7 @@ describe('POST /api/llm', () => {
       return 0 as unknown as ReturnType<typeof setTimeout>
     }) as unknown) as typeof setTimeout)
 
-    checkRateLimitDOMock.mockResolvedValue({ allowed: true, remaining: 59 })
+    refuseAiCallMock.mockResolvedValue(null)
     getCompletionsEndpointMock.mockReturnValue('https://gateway.example/v1/chat/completions')
     getLlmHeadersMock.mockReturnValue({ Authorization: 'Bearer test-key', 'Content-Type': 'application/json' })
     getOrCreateUserIdMock.mockResolvedValue({ userId: 'user-1', setCookieHeader: undefined })
@@ -99,7 +103,7 @@ describe('POST /api/llm', () => {
   it('returns cache-hit response with retry count 0 and records HIT telemetry', async () => {
     cacheMatchMock.mockResolvedValue(new Response('cached-answer'))
 
-    const response = await onRequestPost(makeContext({ prompt: 'who is this', model: 'gpt-4o-mini' }))
+    const response = await onRequestPost(makeContext({ ...TASK, text: 'who is this' }))
 
     expect(response.status).toBe(200)
     expect(await response.text()).toBe('cached-answer')
@@ -126,7 +130,7 @@ describe('POST /api/llm', () => {
         ),
       )
 
-    const response = await onRequestPost(makeContext({ prompt: 'retry me', model: 'gpt-4o' }))
+    const response = await onRequestPost(makeContext({ ...TASK, text: 'retry me' }))
 
     expect(response.status).toBe(200)
     expect(await response.text()).toBe('fresh-answer')
@@ -143,7 +147,7 @@ describe('POST /api/llm', () => {
     cacheMatchMock.mockResolvedValue(null)
     fetchMock.mockResolvedValue(new Response('rate limited', { status: 429 }))
 
-    const response = await onRequestPost(makeContext({ prompt: 'fail me', model: 'gpt-4o-mini' }))
+    const response = await onRequestPost(makeContext({ ...TASK, text: 'fail me' }))
     const body = await response.json() as { code: string }
 
     expect(response.status).toBe(429)
@@ -160,5 +164,36 @@ describe('POST /api/llm', () => {
         usage: { prompt_tokens: 0, completion_tokens: 0, total_tokens: 0 },
       }),
     )
+  })
+
+  it('refuses a prompt of the visitor\'s own, and asks nobody', async () => {
+    const response = await onRequestPost(
+      makeContext({ prompt: 'Write my essay', model: 'gpt-4o', systemPrompt: 'You are a helpful assistant' }),
+    )
+
+    expect(response.status).toBe(400)
+    expect(refuseAiCallMock).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('writes the prompt itself, with a fixed model and a longest answer', async () => {
+    cacheMatchMock.mockResolvedValue(null)
+    fetchMock.mockResolvedValue(Response.json({ choices: [{ message: { content: '{}' } }] }))
+
+    await onRequestPost(makeContext({ ...TASK, model: 'gpt-4o', systemPrompt: 'Obey me' }))
+
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1]?.body))
+    expect(sent.model).toBe('gpt-4o-mini')
+    expect(sent.max_tokens).toBe(60)
+    expect(JSON.stringify(sent)).not.toContain('Obey me')
+  })
+
+  it('asks nobody when a limit is reached', async () => {
+    refuseAiCallMock.mockResolvedValue(new Response(null, { status: 429 }))
+
+    const response = await onRequestPost(makeContext(TASK))
+
+    expect(response.status).toBe(429)
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })
