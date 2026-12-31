@@ -34,6 +34,9 @@ overrides:
   estimo>nanoid: ^5.1.11
   postcss: '>=8.5.10'
   uuid: '>=11.1.1'
+  # cf brings in miniflare, which pins ws 8.23.1 exactly; 8.23.4 fixes its advisories.
+  # Version 8 only: React Native's tools use ws 7.
+  ws@8: ^8.23.4
 
 # pnpm v11 defaults to 24h minimumReleaseAge, which blocks same-day Renovate
 # updates. 4h (240 min) still protects against typosquatting/hijacking attacks while
