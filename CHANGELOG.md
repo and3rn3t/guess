@@ -18,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Checks pass again after the January package updates** — an automatic update left `react` at 19.2.3 and `react-dom` at 19.3.1, and React refuses to start unless the two match. [package.json](package.json) now asks for at least 19.3.1 of both, so the phone app's fixed 19.2.3 can't be picked for the website. The download size limits for React and the charts rise to 84 kB and 138 kB, as the newer versions are larger.
 - **The server records daily results** — the leaderboard used to take the score the app sent. Now the server records it from the game it ran ([_shared.ts](functions/api/v2/daily/_shared.ts)). Daily games you give up, and those in the phone app, count too.
 - **A reveal teaches the right character** — after a lost game, the name you type can fit several characters. The game now shows up to five to pick from and stores nothing until you do, where it used to take the first one it found. If saving fails, it says so. See [reveal.ts](functions/api/v2/game/reveal.ts).
 - **"Update available" shows once, and only for an update** — the notice came back on every render, so copies piled up, and it greeted first-time visitors too. [useSWUpdate.ts](src/hooks/useSWUpdate.ts) now hands out one reload function, and [sw.js](public/sw.js) stays quiet on a first visit.
