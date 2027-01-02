@@ -205,3 +205,5 @@ Apply the migration to preview first, then production, and regenerate [functions
 ## License
 
 [MIT](LICENSE)
+
+<!-- A try of the CI result check. Not to be merged. -->
