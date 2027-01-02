@@ -4,15 +4,16 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: &paths-ignore
+    paths-ignore:
       - "**/*.md"
       - "docs/**"
       - "LICENSE"
       - ".gitignore"
       - ".husky/**"
+  # Always, also for docs: a required check that never starts blocks the merge.
+  # The job `changes` decides what there is to test.
   pull_request:
     branches: [main]
-    paths-ignore: *paths-ignore
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -30,7 +31,7 @@ jobs:
     # The filter counts only on pull requests. A push to main cancels the run
     # before it, so it has to test and deploy whatever that run had not yet.
     outputs:
-      app: ${{ steps.filter.outputs.app == 'true' || github.event_name != 'pull_request' }}
+      app: ${{ steps.app.outputs.app == 'true' || github.event_name != 'pull_request' }}
       frontend: ${{ steps.filter.outputs.frontend == 'true' || github.event_name != 'pull_request' }}
       db: ${{ steps.filter.outputs.db == 'true' || github.event_name == 'workflow_dispatch' }}
     steps:
@@ -41,35 +42,13 @@ jobs:
         id: filter
         with:
           filters: |
-            app:
-              - 'apps/**'
-              - 'src/**'
-              - 'functions/**'
-              - 'worker/**'
-              - 'packages/**'
-              - 'scripts/**'
-              - 'docs/openapi*'
-              - 'public/openapi.yaml'
-              - 'public/**'
-              - 'e2e/**'
-              - 'playwright.config.ts'
-              - 'index.html'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'vite.config.ts'
-              - 'tsconfig.json'
-              - 'tailwind.config.js'
-              - 'components.json'
-              - '.github/workflows/ci.yml'
-              - '.github/actions/setup/action.yml'
-              - '.github/actions/smoke-test-url/action.yml'
-              - '.github/actions/verify-secrets/action.yml'
             frontend:
               - 'apps/**'
               - 'src/**'
               - 'packages/**'
               - 'e2e/**'
               - 'playwright.config.ts'
+              - 'pnpm-workspace.yaml'
               - 'public/**'
               - 'index.html'
               - 'package.json'
@@ -82,6 +61,28 @@ jobs:
               - 'migrations/**'
               - 'functions/api/_db-types.ts'
               - 'scripts/generate-db-types.ts'
+      # Everything counts but what is listed here, so that a new file is tested
+      # and not forgotten.
+      - name: Is there anything but docs
+        id: app
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          app=true
+          if [ "$EVENT" = pull_request ]; then
+            changed=$(git diff --name-only HEAD^1 HEAD)
+            if [ -n "$changed" ]; then
+              app=false
+              while IFS= read -r file; do
+                case "$file" in
+                  docs/openapi*.json|docs/openapi*.yaml|.github/workflows/ci.yml|.github/actions/*) app=true; break ;;
+                  *.md|docs/*|LICENSE|.gitignore|.husky/*|.github/*|.claude/*) ;;
+                  *) app=true; break ;;
+                esac
+              done <<< "$changed"
+            fi
+          fi
+          echo "app=$app" | tee -a "$GITHUB_OUTPUT"
 
   # ── Static checks: lint + type-check + OpenAPI (parallel to checks-tests) ──
   checks-static:
@@ -651,6 +652,30 @@ jobs:
             echo "- Preview URL: ${{ needs.deploy-preview.outputs.url }}"
             echo "- Bundle stats posted as PR comment."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── The one check that main requires ─────────────────────────
+  # Green when each job passed or had nothing to do, red when one failed or was
+  # cancelled. Require this and not the jobs: GitHub takes a skipped job for a
+  # passed one, also when it was skipped because the job before it failed.
+  result:
+    name: CI result
+    if: always()
+    needs: [changes, checks-static, checks-tests, build, test-e2e, db-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::A required job ended with: $result"; exit 1 ;;
+            esac
+          done
 
   # ── Lighthouse CI (non-blocking) ────────────────────────────
   lighthouse:
